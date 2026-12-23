@@ -74,11 +74,13 @@ flutter run
 
 Herkes kendi parçasında hem ekranı hem Flutter'ı hem Supabase tarafını yapar. Böylece herkes projenin her tarafını öğrenir. Dağılım taslaktır, birlikte değiştirilebilir.
 
-| Kim | İlk gün | Asıl parçası | Final |
+| Kim | 24 Aralık | 25 Aralık | 26 Aralık |
 | --- | --- | --- | --- |
 | **Efe** | [Proje iskeleti](https://github.com/egesaktas/whisgo/issues/1), [Supabase projesi ve oda tabloları](https://github.com/egesaktas/whisgo/issues/3) | [Oda ve puan durumu](https://github.com/egesaktas/whisgo/issues/5) | [Birleştirme ve APK](https://github.com/egesaktas/whisgo/issues/8) |
 | **Sıla** | [Görev listesi ve oyun kuralları](https://github.com/egesaktas/whisgo/issues/4) | [Tombala kağıdı](https://github.com/egesaktas/whisgo/issues/6) | [Oyunu baştan sona test etme](https://github.com/egesaktas/whisgo/issues/9) |
 | **Pınar** | [Ortak görünüm ve ekran çizimleri](https://github.com/egesaktas/whisgo/issues/2) | [Fotoğraf ve vision board](https://github.com/egesaktas/whisgo/issues/7) | [Sunum ve demo videosu](https://github.com/egesaktas/whisgo/issues/10) |
+
+Günler hedeftir. İşini erken bitiren beklemeden sıradakine geçebilir.
 
 Kimse kimseyi beklemesin diye:
 
