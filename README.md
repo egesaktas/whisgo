@@ -74,19 +74,18 @@ flutter run
 
 Herkes kendi parçasında hem ekranı hem Flutter'ı hem Supabase tarafını yapar. Böylece herkes projenin her tarafını öğrenir. Dağılım taslaktır, birlikte değiştirilebilir.
 
-| İş | Kapsam | Kim |
-| --- | --- | --- |
-| [Oda ve puan durumu](https://github.com/egesaktas/whisgo/issues/5) | Giriş ve puan ekranı, oda kurma, kodla katılma, canlı puan | Efe |
-| [Tombala kağıdı](https://github.com/egesaktas/whisgo/issues/6) | Kağıt ekranı, rastgele görev dağıtma, kare kapatma, çinko kontrolü | Sıla |
-| [Fotoğraf ve vision board](https://github.com/egesaktas/whisgo/issues/7) | Fotoğraf çekme ve yükleme, vision board ekranı | Pınar |
-| [Ortak görünüm ve ekran çizimleri](https://github.com/egesaktas/whisgo/issues/2) | Renkler, yazı tipi, ekranların çizimi, ortak tema | Pınar |
+| Kim | İlk gün | Asıl parçası | Final |
+| --- | --- | --- | --- |
+| **Efe** | [Proje iskeleti](https://github.com/egesaktas/whisgo/issues/1), [Supabase projesi ve oda tabloları](https://github.com/egesaktas/whisgo/issues/3) | [Oda ve puan durumu](https://github.com/egesaktas/whisgo/issues/5) | [Birleştirme ve APK](https://github.com/egesaktas/whisgo/issues/8) |
+| **Sıla** | [Görev listesi ve oyun kuralları](https://github.com/egesaktas/whisgo/issues/4) | [Tombala kağıdı](https://github.com/egesaktas/whisgo/issues/6) | [Oyunu baştan sona test etme](https://github.com/egesaktas/whisgo/issues/9) |
+| **Pınar** | [Ortak görünüm ve ekran çizimleri](https://github.com/egesaktas/whisgo/issues/2) | [Fotoğraf ve vision board](https://github.com/egesaktas/whisgo/issues/7) | [Sunum ve demo videosu](https://github.com/egesaktas/whisgo/issues/10) |
 
-Hep birlikte yapılacaklar:
+Kimse kimseyi beklemesin diye:
 
-1. [Proje iskeletini kurma](https://github.com/egesaktas/whisgo/issues/1)
-2. [Supabase projesi ve tablolar](https://github.com/egesaktas/whisgo/issues/3)
-3. [Görev listesini hazırlama](https://github.com/egesaktas/whisgo/issues/4)
-4. [Birleştirme, test ve sunum](https://github.com/egesaktas/whisgo/issues/8) (parçalar bitince)
+- Başkasının parçası hazır değilse sahte veriyle devam et.
+- Tablo ve sütun adlarını [ortak taslaktan](https://github.com/egesaktas/whisgo/issues/3) aynen kullan, böylece parçalar sonradan birleşir.
+- Herkes kendi klasöründe çalışır, başkasının dosyasını değiştirmez.
+- Çizim gelmediyse sade görünümle başla.
 
 Eklemek istediğin bir şey ya da bulduğun bir hata varsa yeni issue açabilirsin.
 
@@ -103,7 +102,7 @@ Eklemek istediğin bir şey ya da bulduğun bir hata varsa yeni issue açabilirs
 - Her pull request'e başka bir takım arkadaşı bakar.
 - Şifre ve API key'leri repoya yüklemiyoruz. Supabase'in `service_role` / secret key'i uygulamaya da konmaz.
 - Supabase tablolarında Row Level Security (RLS) açık olacak.
-- Proje iskeleti birlikte kurulur, parçalara ondan sonra başlanır.
+- Proje iskeleti ilk gün `main`'e eklenir, kod yazmaya onun üstünde başlanır.
 - Önce ekranlar sahte verilerle çalışır, sonra Supabase'e bağlanır.
 - Takılan gruba yazar, beklemez.
 
