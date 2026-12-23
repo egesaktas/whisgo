@@ -71,18 +71,30 @@ flutter run
 
 ## Görev dağılımı
 
-| İş | Kapsam | Kim |
-| --- | --- | --- |
-| Tasarım ve içerik | Ekranların görünümü, renkler, görev listesi | Belli değil |
-| Tombala | Rastgele kağıt, kare kapatma, fotoğraf yükleme, vision board | Belli değil |
-| Oda ve veriler | Aynı oyuna girme, puan durumu, kayıtlar, proje iskeleti | Belli değil |
+Herkes bir parçayı baştan sona yapar: ekranını tasarlar, Flutter'da kodlar, Supabase'e bağlar. Böylece herkes projenin her tarafını öğrenir.
+
+| Parça | Tasarım | Flutter | Supabase | Kim |
+| --- | --- | --- | --- | --- |
+| [1. Oda ve puan durumu](https://github.com/egesaktas/whisgo/issues/5) | Giriş ve puan ekranı | Oda kurma, kodla katılma | Odalar, oyuncular, canlı puan | Belli değil |
+| [2. Tombala kağıdı](https://github.com/egesaktas/whisgo/issues/6) | Kağıt ekranı | Rastgele görev dağıtma, çinko kontrolü | Görev listesi, kağıtlar | Belli değil |
+| [3. Fotoğraf ve vision board](https://github.com/egesaktas/whisgo/issues/7) | Fotoğraf yükleme ve board ekranı | Fotoğraf çekme ve seçme | Fotoğraf saklama, board kayıtları | Belli değil |
+
+Hep birlikte yapılacaklar:
+
+1. [Proje iskeletini kurma](https://github.com/egesaktas/whisgo/issues/1)
+2. [Tasarım dilini belirleme](https://github.com/egesaktas/whisgo/issues/2)
+3. [Supabase projesi ve tablolar](https://github.com/egesaktas/whisgo/issues/3)
+4. [Görev listesini hazırlama](https://github.com/egesaktas/whisgo/issues/4)
+5. [Birleştirme, test ve sunum](https://github.com/egesaktas/whisgo/issues/8) (parçalar bitince)
 
 ## Çalışma kuralları
 
 - Doğrudan `main`'e kod atmıyoruz. Herkes kendi branch'inde çalışır, bitince pull request açar.
+- Her pull request'e başka bir takım arkadaşı bakar.
 - Şifre ve API key'leri repoya yüklemiyoruz. Supabase'in `service_role` / secret key'i uygulamaya da konmaz.
 - Supabase tablolarında Row Level Security (RLS) açık olacak.
-- Proje iskeletini tek kişi kurar, diğerleri ondan sonra başlar.
+- Proje iskeleti birlikte kurulur, parçalara ondan sonra başlanır.
+- Önce ekranlar sahte verilerle çalışır, sonra Supabase'e bağlanır.
 - Takılan gruba yazar, beklemez.
 
 Yeni bir işe başlarken:
