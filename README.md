@@ -1,4 +1,4 @@
-# Yılbaşı Tombalası 🎄
+# Whisgo 🎄
 
 Arkadaş grubunun yılbaşında birlikte oynadığı bir tombala. Kartta sayı yerine görevler var, oyunun sonunda herkesin elinde bir vision board kalıyor.
 
@@ -22,7 +22,7 @@ Arkadaş grubunun yılbaşında birlikte oynadığı bir tombala. Kartta sayı y
 
 - [ ] Kağıtta kaç kare olacak?
 - [ ] Yeni yıl hedefleri kazanmaya sayılacak mı, yoksa sadece vision board'a mı eklenecek?
-- [ ] Görevin yapıldığını nasıl anlayacağız? (öneri: fotoğraf yüklemek)
+- [ ] Görevin yapıldığını nasıl anlayacağız?
 - [ ] Mobil uygulama mı, telefonda açılan web uygulaması mı?
 - [ ] Hangi teknolojileri kullanacağız?
 
