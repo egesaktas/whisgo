@@ -66,26 +66,36 @@ flutter run
 
 - Giriş
 - Tombala kağıdı
+- Görev detayı ve fotoğraf yükleme
 - Puan durumu
 - Vision board
 
 ## Görev dağılımı
 
-Herkes bir parçayı baştan sona yapar: ekranını tasarlar, Flutter'da kodlar, Supabase'e bağlar. Böylece herkes projenin her tarafını öğrenir.
+Herkes kendi parçasında hem ekranı hem Flutter'ı hem Supabase tarafını yapar. Böylece herkes projenin her tarafını öğrenir. Dağılım taslaktır, birlikte değiştirilebilir.
 
-| Parça | Tasarım | Flutter | Supabase | Kim |
-| --- | --- | --- | --- | --- |
-| [1. Oda ve puan durumu](https://github.com/egesaktas/whisgo/issues/5) | Giriş ve puan ekranı | Oda kurma, kodla katılma | Odalar, oyuncular, canlı puan | Belli değil |
-| [2. Tombala kağıdı](https://github.com/egesaktas/whisgo/issues/6) | Kağıt ekranı | Rastgele görev dağıtma, çinko kontrolü | Görev listesi, kağıtlar | Belli değil |
-| [3. Fotoğraf ve vision board](https://github.com/egesaktas/whisgo/issues/7) | Fotoğraf yükleme ve board ekranı | Fotoğraf çekme ve seçme | Fotoğraf saklama, board kayıtları | Belli değil |
+| İş | Kapsam | Kim |
+| --- | --- | --- |
+| [Oda ve puan durumu](https://github.com/egesaktas/whisgo/issues/5) | Giriş ve puan ekranı, oda kurma, kodla katılma, canlı puan | Efe |
+| [Tombala kağıdı](https://github.com/egesaktas/whisgo/issues/6) | Kağıt ekranı, rastgele görev dağıtma, kare kapatma, çinko kontrolü | Sıla |
+| [Fotoğraf ve vision board](https://github.com/egesaktas/whisgo/issues/7) | Fotoğraf çekme ve yükleme, vision board ekranı | Pınar |
+| [Ortak görünüm ve ekran çizimleri](https://github.com/egesaktas/whisgo/issues/2) | Renkler, yazı tipi, ekranların çizimi, ortak tema | Pınar |
 
 Hep birlikte yapılacaklar:
 
 1. [Proje iskeletini kurma](https://github.com/egesaktas/whisgo/issues/1)
-2. [Tasarım dilini belirleme](https://github.com/egesaktas/whisgo/issues/2)
-3. [Supabase projesi ve tablolar](https://github.com/egesaktas/whisgo/issues/3)
-4. [Görev listesini hazırlama](https://github.com/egesaktas/whisgo/issues/4)
-5. [Birleştirme, test ve sunum](https://github.com/egesaktas/whisgo/issues/8) (parçalar bitince)
+2. [Supabase projesi ve tablolar](https://github.com/egesaktas/whisgo/issues/3)
+3. [Görev listesini hazırlama](https://github.com/egesaktas/whisgo/issues/4)
+4. [Birleştirme, test ve sunum](https://github.com/egesaktas/whisgo/issues/8) (parçalar bitince)
+
+Eklemek istediğin bir şey ya da bulduğun bir hata varsa yeni issue açabilirsin.
+
+## Yapay zekâ ile çalışma
+
+- Issue metinleri yapay zekâ asistanına olduğu gibi yapıştırılabilir.
+- Kendi issue'nla birlikte [tablo taslağını](https://github.com/egesaktas/whisgo/issues/3) da ver.
+- Anlamadığın kodu `main`'e gönderme, önce yapay zekâya ya da takıma sor.
+- Yapay zekâya şifre ve gizli key yapıştırma.
 
 ## Çalışma kuralları
 
