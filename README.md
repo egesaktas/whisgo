@@ -20,7 +20,7 @@ Arkadaş grubunun yılbaşında birlikte oynadığı bir tombala. Kartta sayı y
 
 ## Karar bekleyenler
 
-- [ ] Kağıtta kaç kare olacak? (öneri: 3x3)
+- [ ] Kağıtta kaç kare olacak?
 - [ ] Yeni yıl hedefleri kazanmaya sayılacak mı, yoksa sadece vision board'a mı eklenecek?
 - [ ] Görevin yapıldığını nasıl anlayacağız? (öneri: fotoğraf yüklemek)
 - [ ] Mobil uygulama mı, telefonda açılan web uygulaması mı?
