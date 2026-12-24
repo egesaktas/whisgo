@@ -1,11 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme.dart';
+import 'core/supabase_config.dart';
 import 'features/room/room_screen.dart';
 import 'features/card/card_screen.dart';
 import 'features/score/score_screen.dart';
 import 'features/board/board_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    anonKey: SupabaseConfig.anonKey,
+  );
   runApp(const WhisgoApp());
 }
 
