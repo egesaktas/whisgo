@@ -125,3 +125,7 @@ git push -u origin ozellik/yaptigin-is
 ```
 
 Sonra GitHub'da pull request aç.
+  
+## Gelistirme Ortami  
+- **Flutter:** 3.50.4 (stable)  
+- **Dart:** 3.14.4 
