@@ -16,7 +16,7 @@ class WhisgoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Whisgo',
-      theme: AppTheme.lightTheme,
+      theme: WhisgoTheme.darkTheme,
       home: const MainScaffold(),
     );
   }
