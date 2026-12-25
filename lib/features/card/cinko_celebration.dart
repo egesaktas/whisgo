@@ -2,6 +2,9 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme.dart';
+import '../../widgets/whisgo_components.dart';
+
 /// Çinko kutlamasını açar: konfeti yağar, dolan sıralar küçük kartta parlar.
 /// Oyuncu vision board'a gitmek isterse true döndürür.
 Future<bool?> showCinkoCelebration(
@@ -62,7 +65,6 @@ class _CinkoCelebrationState extends State<CinkoCelebration>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final count = widget.cinkos.length;
 
@@ -76,7 +78,7 @@ class _CinkoCelebrationState extends State<CinkoCelebration>
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 340),
                 child: Material(
-                  color: colors.surface,
+                  color: WhisgoColors.surface,
                   borderRadius: BorderRadius.circular(28),
                   clipBehavior: Clip.antiAlias,
                   child: SingleChildScrollView(
@@ -89,7 +91,7 @@ class _CinkoCelebrationState extends State<CinkoCelebration>
                           count == 1 ? 'ÇİNKO!' : '$count ÇİNKO!',
                           textAlign: TextAlign.center,
                           style: textTheme.displaySmall?.copyWith(
-                            color: colors.primary,
+                            color: WhisgoColors.accent,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -108,14 +110,17 @@ class _CinkoCelebrationState extends State<CinkoCelebration>
                           style: textTheme.bodyLarge,
                         ),
                         const SizedBox(height: 24),
-                        FilledButton.icon(
+                        WhisgoButton(
+                          label: 'Vision board\'a git',
+                          icon: Icons.auto_awesome,
                           onPressed: () => Navigator.of(context).pop(true),
-                          icon: const Icon(Icons.auto_awesome),
-                          label: const Text('Vision board\'a git'),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(false),
+                          style: TextButton.styleFrom(
+                            foregroundColor: WhisgoColors.muted,
+                          ),
                           child: const Text('Karta dön'),
                         ),
                       ],
@@ -150,8 +155,6 @@ class _MiniCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -161,7 +164,6 @@ class _MiniCard extends StatelessWidget {
             children: [
               for (var col = 0; col < gridSize; col++)
                 _miniCell(
-                  colors,
                   cinkos.contains('row_$row') || cinkos.contains('col_$col'),
                 ),
             ],
@@ -170,17 +172,23 @@ class _MiniCard extends StatelessWidget {
     );
   }
 
-  Widget _miniCell(ColorScheme colors, bool isCinko) {
+  Widget _miniCell(bool isCinko) {
     return Container(
       width: 32,
       height: 32,
       margin: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: isCinko ? colors.primary : colors.primaryContainer,
+        color: isCinko
+            ? WhisgoColors.primary
+            : WhisgoColors.muted.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(8),
       ),
       child: isCinko
-          ? Icon(Icons.star_rounded, size: 20, color: colors.onPrimary)
+          ? const Icon(
+              Icons.star_rounded,
+              size: 20,
+              color: WhisgoColors.accent,
+            )
           : null,
     );
   }

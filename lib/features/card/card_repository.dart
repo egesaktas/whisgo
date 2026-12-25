@@ -1,0 +1,62 @@
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
+
+import 'card_cell.dart';
+import 'card_tasks.dart';
+
+/// Kartla ilgili bütün Supabase işlemleri burada.
+class CardRepository {
+  SupabaseClient get _supabase => Supabase.instance.client;
+
+  /// Oyuncunun kartını getirir. Kartı yoksa bir kere oluşturup kaydeder.
+  Future<List<CardCell>> loadOrCreateCard(String playerId, int gridSize) async {
+    final existing = await _fetchCard(playerId);
+    if (existing.isNotEmpty) return existing;
+
+    final tasks = await _supabase.from('tasks').select('id');
+    final picked = pickRandomTasks(tasks, gridSize);
+    if (picked.length < gridSize * gridSize) {
+      throw StateError('Görev havuzunda yeterince görev yok.');
+    }
+
+    try {
+      await _supabase.from('card_cells').insert([
+        for (var i = 0; i < picked.length; i++)
+          {'player_id': playerId, 'task_id': picked[i]['id'], 'position': i},
+      ]);
+    } on PostgrestException catch (e) {
+      // 23505: Kart aynı anda başka bir yerden oluşturulmuş, onu kullanırız.
+      if (e.code != '23505') rethrow;
+    }
+
+    return _fetchCard(playerId);
+  }
+
+  Future<List<CardCell>> _fetchCard(String playerId) async {
+    final rows = await _supabase
+        .from('card_cells')
+        .select('id, position, photo_path, completed_at, swapped_at, tasks(title)')
+        .eq('player_id', playerId)
+        .order('position', ascending: true);
+
+    return [for (final row in rows) CardCell.fromMap(row)];
+  }
+
+  /// Fotoğrafı yüklenen kareyi kapatır.
+  Future<void> completeCell(String cellId, String photoPath) async {
+    // select().single(): Kare bulunamazsa sessizce geçmek yerine hata verir.
+    await _supabase
+        .from('card_cells')
+        .update({
+          'photo_path': photoPath,
+          'completed_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', cellId)
+        .select('id')
+        .single();
+  }
+
+  /// Karenin görevini rastgele başka bir görevle değiştirir (oyunda 1 hak).
+  Future<void> swapTask(String cellId) async {
+    await _supabase.rpc('swap_task', params: {'p_cell_id': cellId});
+  }
+}

@@ -1,70 +1,131 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import '../../core/theme.dart';
+import '../../widgets/whisgo_components.dart';
 import 'card_cell.dart';
 
 // GEÇİCİ: Gerçek fotoğraf yükleme kodu #7'den gelecek.
 // Şimdilik 1 saniye bekleyip sahte bir dosya yolu döndürür.
+// Oyuncu fotoğraf seçmekten vazgeçerse null dönmeli.
 Future<String?> uploadTaskPhoto() async {
   await Future.delayed(const Duration(seconds: 1));
   return 'demo-user/tasks/demo-photo.jpg';
 }
 
-/// Görev detayını açar. Fotoğraf yüklenirse dosya yolunu,
-/// yüklenmeden kapatılırsa null döndürür.
-Future<String?> showTaskDetail(BuildContext context, CardCell cell) {
-  return showModalBottomSheet<String>(
+/// Görev detayını açar. Karede bir şey değiştiyse true döndürür.
+Future<bool?> showTaskDetail(
+  BuildContext context, {
+  required CardCell cell,
+  required bool canSwap,
+  required Future<void> Function(String photoPath) onComplete,
+  required Future<void> Function() onSwap,
+}) {
+  return showModalBottomSheet<bool>(
     context: context,
     enableDrag: false,
-    builder: (context) => TaskDetailSheet(cell: cell),
+    isScrollControlled: true,
+    builder: (context) => TaskDetailSheet(
+      cell: cell,
+      canSwap: canSwap,
+      onComplete: onComplete,
+      onSwap: onSwap,
+    ),
   );
 }
 
 class TaskDetailSheet extends StatefulWidget {
-  const TaskDetailSheet({super.key, required this.cell});
+  const TaskDetailSheet({
+    super.key,
+    required this.cell,
+    required this.canSwap,
+    required this.onComplete,
+    required this.onSwap,
+  });
 
   final CardCell cell;
+  final bool canSwap; // Görev değiştirme hakkı duruyor mu?
+  final Future<void> Function(String photoPath) onComplete;
+  final Future<void> Function() onSwap;
 
   @override
   State<TaskDetailSheet> createState() => _TaskDetailSheetState();
 }
 
 class _TaskDetailSheetState extends State<TaskDetailSheet> {
-  bool _uploading = false;
+  bool _busy = false;
   String? _error;
 
-  Future<void> _upload() async {
+  /// İşlemi çalıştırır. İşlem true döndürürse pencere kapanır,
+  /// hata çıkarsa pencere açık kalır ve mesaj gösterilir.
+  Future<void> _run(Future<bool> Function() action) async {
     setState(() {
-      _uploading = true;
+      _busy = true;
       _error = null;
     });
 
-    String? path;
+    var changed = false;
     String? error;
     try {
-      path = await uploadTaskPhoto();
+      changed = await action();
+    } on PostgrestException catch (e) {
+      error = e.message;
     } catch (_) {
-      error = 'Fotoğraf yüklenemedi, tekrar dene.';
+      error = 'Bir sorun çıktı. İnternetini kontrol edip tekrar dene.';
     }
 
     if (!mounted) return;
-
     setState(() {
-      _uploading = false;
+      _busy = false;
       _error = error;
     });
+    if (changed) Navigator.of(context).pop(true);
+  }
 
-    if (path != null) Navigator.of(context).pop(path);
+  Future<void> _upload() => _run(() async {
+    final photoPath = await uploadTaskPhoto();
+    if (photoPath == null) return false;
+    await widget.onComplete(photoPath);
+    return true;
+  });
+
+  Future<void> _swap() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Görev değişsin mi?'),
+        content: const Text(
+          'Bu hakkı oyun boyunca 1 kez kullanabilirsin. '
+          'Yeni görev rastgele gelir.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            style: TextButton.styleFrom(foregroundColor: WhisgoColors.muted),
+            child: const Text('Vazgeç'),
+          ),
+          WhisgoButton(
+            label: 'Değiştir',
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    await _run(() async {
+      await widget.onSwap();
+      return true;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
     return PopScope(
-      // Yükleme sürerken pencere kapanmasın.
-      canPop: !_uploading,
+      // İşlem sürerken pencere kapanmasın.
+      canPop: !_busy,
       child: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -73,20 +134,38 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
               Text(
                 widget.cell.title,
                 textAlign: TextAlign.center,
-                style: textTheme.headlineSmall,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: WhisgoColors.text,
+                ),
               ),
               const SizedBox(height: 24),
               if (widget.cell.isCompleted)
                 const Text('Bu görev tamamlandı 🎉', textAlign: TextAlign.center)
-              else
-                FilledButton.icon(
-                  onPressed: _uploading ? null : _upload,
-                  icon: const Icon(Icons.photo_camera),
-                  label: Text(_uploading ? 'Yükleniyor...' : 'Fotoğraf yükle'),
+              else ...[
+                WhisgoButton(
+                  label: _busy ? 'Bekle...' : 'Fotoğraf yükle',
+                  icon: Icons.photo_camera,
+                  onPressed: _busy ? null : _upload,
                 ),
+                if (widget.canSwap) ...[
+                  const SizedBox(height: 12),
+                  WhisgoButton(
+                    label: 'Görevi değiştir (1 hak)',
+                    icon: Icons.shuffle,
+                    outlined: true,
+                    onPressed: _busy ? null : _swap,
+                  ),
+                ],
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(_error!, textAlign: TextAlign.center),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: WhisgoColors.accent),
+                ),
               ],
             ],
           ),
