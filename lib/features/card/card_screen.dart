@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'card_cell.dart';
 import 'card_tasks.dart';
+import 'cinko.dart';
+import 'cinko_celebration.dart';
 import 'task_detail_sheet.dart';
 
 // GEÇİCİ: Kart boyutu ileride odadan (card_size) gelecek. 3 ya da 4 olabilir.
@@ -16,6 +18,9 @@ class CardScreen extends StatefulWidget {
 
 class _CardScreenState extends State<CardScreen> {
   late final List<CardCell> _cells;
+
+  // Kutlaması yapılmış çinkolar. Aynı çinko ikinci kez kutlanmaz.
+  final Set<String> _celebratedCinkos = {};
 
   @override
   void initState() {
@@ -37,6 +42,39 @@ class _CardScreenState extends State<CardScreen> {
       cell.photoPath = photoPath;
       cell.completedAt = DateTime.now();
     });
+
+    await _checkCinko();
+  }
+
+  Future<void> _checkCinko() async {
+    final completed = {
+      for (final cell in _cells)
+        if (cell.isCompleted) cell.position,
+    };
+    final newCinkos = findCinkos(
+      completed,
+      gridSize,
+    ).difference(_celebratedCinkos);
+    if (newCinkos.isEmpty) return;
+
+    _celebratedCinkos.addAll(newCinkos);
+
+    final goToBoard = await showCinkoCelebration(
+      context,
+      cinkos: newCinkos,
+      gridSize: gridSize,
+    );
+    if (goToBoard != true || !mounted) return;
+
+    // GEÇİCİ: Vision board ekranı #7'den gelecek, şimdilik boş bir sayfa açılır.
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Vision Board')),
+          body: const Center(child: Text('Vision board yakında burada')),
+        ),
+      ),
+    );
   }
 
   @override
