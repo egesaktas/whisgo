@@ -1,11 +1,12 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'core/theme.dart';
+﻿import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
+import 'core/session.dart';
 import 'core/supabase_config.dart';
-import 'features/room/room_screen.dart';
-import 'features/card/card_screen.dart';
-import 'features/score/score_screen.dart';
+import 'core/theme.dart';
 import 'features/board/board_screen.dart';
+import 'features/card/card_screen.dart';
+import 'features/room/room_screen.dart';
+import 'features/score/score_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,6 +14,7 @@ Future<void> main() async {
     url: SupabaseConfig.url,
     anonKey: SupabaseConfig.anonKey,
   );
+  await Session.restoreFromSupabase();
   runApp(const WhisgoApp());
 }
 

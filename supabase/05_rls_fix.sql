@@ -2,34 +2,40 @@
 -- Whisgo - 05: RLS Sıkılaştırma ve card_cells Realtime
 -- ============================================
 
+-- 0) rooms tablosuna created_by sütununu ekle
+alter table public.rooms
+    add column if not exists created_by uuid references auth.users(id) default auth.uid();
+
 -- 1) Geçici test politikalarını kaldır
 drop policy if exists "Allow all on rooms" on public.rooms;
 drop policy if exists "Allow all on players" on public.players;
 drop policy if exists "Allow all on card_cells" on public.card_cells;
 
--- 2) rooms: yeni oda ekleme (anon & authenticated) ve sadece üyesi olunan (veya boş) odayı görme
+-- 2) rooms: sadece giriş yapmış (anonim dahil) kullanıcı oda kurabilir;
+--    sadece odayı kuran veya üyesi olan görebilir
 drop policy if exists "rooms_insert_authenticated" on public.rooms;
 create policy "rooms_insert_authenticated"
     on public.rooms for insert
-    to anon, authenticated
-    with check (true);
+    to authenticated
+    with check (created_by = auth.uid());
 
 drop policy if exists "rooms_select_member" on public.rooms;
 create policy "rooms_select_member"
     on public.rooms for select
     to authenticated
     using (
-        public.is_room_member(id)
-        or not exists (select 1 from public.players p where p.room_id = rooms.id)
+        created_by = auth.uid()
+        or public.is_room_member(id)
     );
 
--- 3) players: kendi adına ekleme ve kendi satırını / aynı odadakileri görme
+-- 3) players: sadece giriş yapmış kullanıcı kendi adına oyuncu ekleyebilir;
+--    sadece kendi satırını veya aynı odadakileri görebilir
 drop policy if exists "players_insert_own" on public.players;
 create policy "players_insert_own"
     on public.players for insert
-    to anon, authenticated
+    to authenticated
     with check (
-        (user_id = auth.uid() or auth.uid() is null)
+        user_id = auth.uid()
         and char_length(trim(name)) > 0
     );
 

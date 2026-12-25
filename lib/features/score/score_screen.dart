@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
-import '../../session.dart';
+import '../../core/session.dart';
 
 class ScoreEntry {
   final String playerId;
