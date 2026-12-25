@@ -19,11 +19,8 @@ Arkadaş grubunun yılbaşında birlikte oynadığı mobil bir tombala. Kartta s
 - Görevin yapıldığı, yüklenen fotoğraftan anlaşılacak.
 - Vision board görevlerden bağımsız olacak. Her çinkoda board'a bir hayal fotoğrafı eklenecek.
 - Görev listesini biz hazırlayıp sisteme yükleyeceğiz, uygulama kağıtlara rastgele dağıtacak.
-
-## Karar bekleyenler
-
-- [ ] Kağıtta kaç kare olacak?
-- [ ] Çinko tam olarak ne zaman yapılmış sayılacak?
+- Kart boyutunu odayı kuran seçer: 3x3 ya da 4x4. Odadaki herkes aynı boyda oynar.
+- Yatay ya da dikey bir sıradaki tüm görevler tamamlanınca çinko olur. Bir görev iki sırayı birden bitirirse iki çinko sayılır.
 
 ## Teknolojiler
 
