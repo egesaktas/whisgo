@@ -23,7 +23,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   String? _createdCode;
   bool _isLoading = false;
-
+int _selectedGridSize = 4;
   SupabaseClient get _supabase => Supabase.instance.client;
 
   @override
@@ -209,6 +209,7 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF120B0E),
       appBar: AppBar(title: const Text('Whisgo - Oda')),
       body: SafeArea(
         child: Padding(
@@ -298,10 +299,58 @@ class _RoomScreenState extends State<RoomScreen> {
                 icon: const Icon(Icons.login),
                 label: const Text('Katıl'),
               ),
+              const SizedBox(height: 14),
+              _buildGridSizeSelector(),
             ],
           ),
         ),
       ),
+    );
+  }
+
+Widget _buildGridSizeSelector() {
+    const sizes = [3, 4, 5];
+    return Row(
+      children: sizes.map((size) {
+        final isSelected = _selectedGridSize == size;
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: size == 5 ? 0 : 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => setState(() => _selectedGridSize = size),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? const Color(0xFF7A1C3A)
+                      : const Color(0xFF1A0D12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isSelected
+                        ? const Color(0xFFD4AF37)
+                        : const Color(0xFF4A2530),
+                    width: isSelected ? 1.8 : 1,
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    '${size}x$size',
+                    style: TextStyle(
+                      color: isSelected
+                          ? const Color(0xFFFFF3D6)
+                          : const Color(0xFFD8C3C8),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 }
