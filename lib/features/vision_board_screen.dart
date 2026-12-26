@@ -1,4 +1,5 @@
-﻿import 'package:material_ui/material_ui.dart';
+import '../../core/theme.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class VisionBoardScreen extends StatelessWidget {
@@ -17,10 +18,10 @@ class VisionBoardScreen extends StatelessWidget {
   final String playerName;
   final VoidCallback? onAddPhoto;
 
-  static const Color _crimson = Color(0xFF9B1B30);
-  static const Color _gold = Color(0xFFF3B738);
-  static const Color _darkPine = Color(0xFF0C2B1A);
-  static const Color _cardBg = Color(0xFF163E28);
+  
+  
+  
+  
 
   @override
   Widget build(BuildContext context) {
@@ -31,15 +32,15 @@ class VisionBoardScreen extends StatelessWidget {
         .order('created_at', ascending: false);
 
     return Scaffold(
-      backgroundColor: _darkPine,
+      backgroundColor: WhisgoColors.background,
       appBar: AppBar(
-        backgroundColor: _crimson,
-        foregroundColor: _gold,
+        backgroundColor: WhisgoColors.primary,
+        foregroundColor: WhisgoColors.accent,
         centerTitle: true,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.park_outlined, color: _gold, size: 24),
+            const Icon(Icons.park_outlined, color: WhisgoColors.accent, size: 24),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
@@ -49,7 +50,7 @@ class VisionBoardScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.auto_awesome, color: _gold, size: 20),
+            const Icon(Icons.auto_awesome, color: WhisgoColors.accent, size: 20),
           ],
         ),
         elevation: 4,
@@ -57,11 +58,11 @@ class VisionBoardScreen extends StatelessWidget {
       floatingActionButton: onAddPhoto == null
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: _crimson,
-              foregroundColor: _gold,
+              backgroundColor: WhisgoColors.primary,
+              foregroundColor: WhisgoColors.accent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: _gold, width: 1.5),
+                side: const BorderSide(color: WhisgoColors.accent, width: 1.5),
               ),
               onPressed: onAddPhoto,
               icon: const Icon(Icons.add_a_photo_outlined),
@@ -88,7 +89,7 @@ class VisionBoardScreen extends StatelessWidget {
 
           if (!snapshot.hasData) {
             return const Center(
-              child: CircularProgressIndicator(color: _gold),
+              child: CircularProgressIndicator(color: WhisgoColors.accent),
             );
           }
 
@@ -103,12 +104,12 @@ class VisionBoardScreen extends StatelessWidget {
                 margin: const EdgeInsets.all(24),
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: _cardBg,
+                  color: WhisgoColors.surface,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _gold, width: 1.5),
+                  border: Border.all(color: WhisgoColors.accent, width: 1.5),
                   boxShadow: [
                     BoxShadow(
-                      color: _crimson.withValues(alpha: 0.3),
+                      color: WhisgoColors.primary.withValues(alpha: 0.3),
                       blurRadius: 12,
                       spreadRadius: 2,
                     ),
@@ -117,7 +118,7 @@ class VisionBoardScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.card_giftcard, color: _gold, size: 48),
+                    const Icon(Icons.card_giftcard, color: WhisgoColors.accent, size: 48),
                     const SizedBox(height: 14),
                     const Text(
                       'Henüz fotoğraf eklenmemiş!',
@@ -158,9 +159,9 @@ class VisionBoardScreen extends StatelessWidget {
 
               return Container(
                 decoration: BoxDecoration(
-                  color: _cardBg,
+                  color: WhisgoColors.surface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _gold, width: 1.2),
+                  border: Border.all(color: WhisgoColors.accent, width: 1.2),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.25),
@@ -187,14 +188,14 @@ class VisionBoardScreen extends StatelessWidget {
                                         ConnectionState.done &&
                                     !urlSnapshot.hasData)) {
                               return const Center(
-                                child: Icon(Icons.broken_image, color: _gold),
+                                child: Icon(Icons.broken_image, color: WhisgoColors.accent),
                               );
                             }
                             if (!urlSnapshot.hasData) {
                               return const Center(
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: _gold,
+                                  color: WhisgoColors.accent,
                                 ),
                               );
                             }
@@ -203,7 +204,7 @@ class VisionBoardScreen extends StatelessWidget {
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) =>
                                   const Center(
-                                child: Icon(Icons.broken_image, color: _gold),
+                                child: Icon(Icons.broken_image, color: WhisgoColors.accent),
                               ),
                             );
                           },
