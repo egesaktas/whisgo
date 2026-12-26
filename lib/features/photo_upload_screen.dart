@@ -1,5 +1,5 @@
-import 'dart:typed_data';
-import 'package:flutter/material.dart';
+﻿import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/photo_upload_service.dart';
 
@@ -64,7 +64,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
     if (file == null || _isUploading) return;
     setState(() => _isUploading = true);
     try {
-      await widget.uploadService.uploadPhoto(
+      final storagePath = await widget.uploadService.uploadPhoto(
         roomId: widget.roomId,
         userId: widget.userId,
         file: file,
@@ -74,7 +74,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
         caption: _captionController.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(storagePath);
     } on PhotoUploadException catch (e) {
       _showMessage(e.message);
     } finally {
@@ -98,7 +98,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
         foregroundColor: _gold,
         centerTitle: true,
         title: const Text(
-          'Fotoğraf Yükle',
+          'FotoÄŸraf YÃ¼kle',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
       ),
@@ -126,7 +126,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
                           Icon(Icons.celebration, color: _gold, size: 48),
                           SizedBox(height: 12),
                           Text(
-                            'Kamera veya galeriden bir kare seç',
+                            'Kamera veya galeriden bir kare seÃ§',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,
@@ -205,7 +205,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
                     )
                   : const Icon(Icons.upload_rounded),
               label: Text(
-                _isUploading ? 'Yükleniyor...' : 'Yükle',
+                _isUploading ? 'YÃ¼kleniyor...' : 'YÃ¼kle',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
@@ -215,3 +215,5 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
     );
   }
 }
+
+

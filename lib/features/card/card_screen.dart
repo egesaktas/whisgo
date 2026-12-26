@@ -1,3 +1,4 @@
+﻿import '../board/board_screen.dart';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -121,10 +122,7 @@ class _CardScreenState extends State<CardScreen> {
     // GEÇİCİ: Vision board ekranı #7'den gelecek, şimdilik boş bir sayfa açılır.
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => Scaffold(
-          appBar: AppBar(title: const Text('Vision Board')),
-          body: const Center(child: Text('Vision board yakında burada')),
-        ),
+        builder: (context) => const BoardScreen(),
       ),
     );
   }
@@ -224,3 +222,4 @@ class _CellTile extends StatelessWidget {
     );
   }
 }
+
