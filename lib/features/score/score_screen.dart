@@ -1,3 +1,4 @@
+import '../../core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
@@ -25,15 +26,6 @@ class ScoreScreen extends StatefulWidget {
 }
 
 class _ScoreScreenState extends State<ScoreScreen> {
-  static const Color _bgDark = Color(0xFF140D10);
-  static const Color _surfaceCard = Color(0xFF1E1318);
-  static const Color _burgundy = Color(0xFF7A1C2E);
-  static const Color _burgundyBorder = Color(0xFF9E2A40);
-  static const Color _gold = Color(0xFFE5B85B);
-  static const Color _pineGreen = Color(0xFF2E6F52);
-  static const Color _textPrimary = Color(0xFFF6EFEA);
-  static const Color _textMuted = Color(0xFFCBB8BE);
-
   SupabaseClient get _supabase => Supabase.instance.client;
 
   RealtimeChannel? _channel;
@@ -188,14 +180,14 @@ class _ScoreScreenState extends State<ScoreScreen> {
         : _scores.where((s) => s.playerId == _winnerPlayerId).firstOrNull;
 
     return Scaffold(
-      backgroundColor: _bgDark,
+      backgroundColor: WhisgoColors.background,
       appBar: AppBar(
-        backgroundColor: _surfaceCard,
-        foregroundColor: _textPrimary,
+        backgroundColor: WhisgoColors.surface,
+        foregroundColor: WhisgoColors.text,
         elevation: 0,
         title: const Row(
           children: [
-            Icon(Icons.auto_awesome, size: 18, color: _gold),
+            Icon(Icons.auto_awesome, size: 18, color: WhisgoColors.accent),
             SizedBox(width: 8),
             Text(
               'Whisgo - Puan Durumu',
@@ -205,7 +197,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _burgundyBorder.withValues(alpha: 0.5)),
+          child: Container(height: 1, color: WhisgoColors.primary.withValues(alpha: 0.5)),
         ),
       ),
       body: SafeArea(
@@ -213,20 +205,20 @@ class _ScoreScreenState extends State<ScoreScreen> {
           padding: const EdgeInsets.all(20),
           child: _isLoading
               ? const Center(
-                  child: CircularProgressIndicator(color: _gold),
+                  child: CircularProgressIndicator(color: WhisgoColors.accent),
                 )
               : _errorMessage != null
                   ? Center(
                       child: Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: _surfaceCard,
+                          color: WhisgoColors.surface,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: _burgundyBorder),
+                          border: Border.all(color: WhisgoColors.primary),
                         ),
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(color: _textPrimary),
+                          style: const TextStyle(color: WhisgoColors.text),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -240,10 +232,10 @@ class _ScoreScreenState extends State<ScoreScreen> {
                             vertical: 14,
                           ),
                           decoration: BoxDecoration(
-                            color: _surfaceCard,
+                            color: WhisgoColors.surface,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: _burgundyBorder.withValues(alpha: 0.7),
+                              color: WhisgoColors.primary.withValues(alpha: 0.7),
                             ),
                           ),
                           child: Row(
@@ -252,7 +244,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                               const Text(
                                 'Oda Kodu',
                                 style: TextStyle(
-                                  color: _textMuted,
+                                  color: WhisgoColors.muted,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -262,16 +254,16 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: _burgundy.withValues(alpha: 0.35),
+                                  color: WhisgoColors.primary.withValues(alpha: 0.35),
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: _gold.withValues(alpha: 0.55),
+                                    color: WhisgoColors.accent.withValues(alpha: 0.55),
                                   ),
                                 ),
                                 child: Text(
                                   roomCode,
                                   style: const TextStyle(
-                                    color: _gold,
+                                    color: WhisgoColors.accent,
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 2.2,
@@ -288,29 +280,29 @@ class _ScoreScreenState extends State<ScoreScreen> {
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [
-                                  _burgundy.withValues(alpha: 0.75),
-                                  _surfaceCard,
+                                  WhisgoColors.primary.withValues(alpha: 0.75),
+                                  WhisgoColors.surface,
                                 ],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: _gold, width: 1.4),
+                              border: Border.all(color: WhisgoColors.accent, width: 1.4),
                             ),
                             child: Row(
                               children: [
                                 Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: _gold.withValues(alpha: 0.16),
+                                    color: WhisgoColors.accent.withValues(alpha: 0.16),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: _gold.withValues(alpha: 0.6),
+                                      color: WhisgoColors.accent.withValues(alpha: 0.6),
                                     ),
                                   ),
                                   child: const Icon(
                                     Icons.emoji_events,
-                                    color: _gold,
+                                    color: WhisgoColors.accent,
                                     size: 26,
                                   ),
                                 ),
@@ -323,7 +315,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                       const Text(
                                         'KAZANAN',
                                         style: TextStyle(
-                                          color: _gold,
+                                          color: WhisgoColors.accent,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           letterSpacing: 1.4,
@@ -333,7 +325,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                       Text(
                                         winner.playerName,
                                         style: const TextStyle(
-                                          color: _textPrimary,
+                                          color: WhisgoColors.text,
                                           fontSize: 17,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -341,7 +333,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                       Text(
                                         '${winner.completedCount}/${winner.totalCount} görev tamamlandı',
                                         style: const TextStyle(
-                                          color: _textMuted,
+                                          color: WhisgoColors.muted,
                                           fontSize: 13,
                                         ),
                                       ),
@@ -356,7 +348,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                         const Text(
                           'Oyuncular',
                           style: TextStyle(
-                            color: _textPrimary,
+                            color: WhisgoColors.text,
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.3,
@@ -368,7 +360,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                               ? const Center(
                                   child: Text(
                                     'Bu odada henüz oyuncu yok.',
-                                    style: TextStyle(color: _textMuted),
+                                    style: TextStyle(color: WhisgoColors.muted),
                                   ),
                                 )
                               : ListView.separated(
@@ -387,12 +379,12 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                     return Container(
                                       padding: const EdgeInsets.all(14),
                                       decoration: BoxDecoration(
-                                        color: _surfaceCard,
+                                        color: WhisgoColors.surface,
                                         borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
                                           color: isWinner
-                                              ? _gold
-                                              : _burgundyBorder.withValues(
+                                              ? WhisgoColors.accent
+                                              : WhisgoColors.primary.withValues(
                                                   alpha: 0.45,
                                                 ),
                                           width: isWinner ? 1.4 : 1,
@@ -412,8 +404,8 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                                     '#${index + 1}',
                                                     style: TextStyle(
                                                       color: isWinner
-                                                          ? _gold
-                                                          : _textMuted,
+                                                          ? WhisgoColors.accent
+                                                          : WhisgoColors.muted,
                                                       fontWeight: FontWeight.w700,
                                                     ),
                                                   ),
@@ -421,7 +413,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                                   Text(
                                                     entry.playerName,
                                                     style: const TextStyle(
-                                                      color: _textPrimary,
+                                                      color: WhisgoColors.text,
                                                       fontSize: 16,
                                                       fontWeight: FontWeight.w600,
                                                     ),
@@ -431,7 +423,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                                     const Icon(
                                                       Icons.emoji_events,
                                                       size: 18,
-                                                      color: _gold,
+                                                      color: WhisgoColors.accent,
                                                     ),
                                                   ],
                                                 ],
@@ -440,8 +432,8 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                                 '${entry.completedCount} / ${entry.totalCount}',
                                                 style: TextStyle(
                                                   color: isWinner
-                                                      ? _gold
-                                                      : _textPrimary,
+                                                      ? WhisgoColors.accent
+                                                      : WhisgoColors.text,
                                                   fontWeight: FontWeight.bold,
                                                 ),
                                               ),
@@ -454,10 +446,10 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                             child: LinearProgressIndicator(
                                               value: progress,
                                               minHeight: 7,
-                                              backgroundColor: _bgDark,
+                                              backgroundColor: WhisgoColors.background,
                                               valueColor:
                                                   AlwaysStoppedAnimation<Color>(
-                                                isWinner ? _gold : _pineGreen,
+                                                isWinner ? WhisgoColors.accent : WhisgoColors.surface,
                                               ),
                                             ),
                                           ),
