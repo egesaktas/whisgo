@@ -19,6 +19,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.board_items;
 ALTER TABLE public.board_items ENABLE ROW LEVEL SECURITY;
 
 -- Eski açık politikaları temizle (varsa)
+DROP POLICY IF EXISTS "board_items_select_room" ON public.board_items;
 DROP POLICY IF EXISTS "board_items_select_all" ON public.board_items;
 DROP POLICY IF EXISTS "board_items_insert_all" ON public.board_items;
 DROP POLICY IF EXISTS "board_items_select_own" ON public.board_items;

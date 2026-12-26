@@ -12,14 +12,15 @@ import 'card_cell.dart';
 /// Oyuncu fotoğraf seçmekten vazgeçerse null döner.
 Future<String?> uploadTaskPhoto(BuildContext context, {required String cellKey}) async {
   final session = Session.current.value;
-  if (session == null) return null;
+  final authUserId = Supabase.instance.client.auth.currentUser?.id;
+  if (session == null || authUserId == null) return null;
 
   return Navigator.of(context).push<String>(
     MaterialPageRoute(
       builder: (_) => PhotoUploadScreen(
         uploadService: PhotoUploadService(Supabase.instance.client),
         roomId: session.roomId,
-        userId: session.playerId,
+        userId: authUserId,
         kind: PhotoKind.task,
         cellKey: cellKey,
       ),

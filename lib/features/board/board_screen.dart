@@ -14,7 +14,10 @@ class BoardScreen extends StatelessWidget {
     return ValueListenableBuilder<ActiveSession?>(
       valueListenable: Session.current,
       builder: (context, session, _) {
-        if (session == null) {
+        final client = Supabase.instance.client;
+        final authUserId = client.auth.currentUser?.id;
+
+        if (session == null || authUserId == null) {
           return Scaffold(
             appBar: AppBar(title: const Text('Vision Board')),
             body: const Center(
@@ -30,17 +33,17 @@ class BoardScreen extends StatelessWidget {
         }
 
         return VisionBoardScreen(
-          client: Supabase.instance.client,
+          client: client,
           roomId: session.roomId,
-          playerId: session.playerId,
+          playerId: authUserId,
           playerName: session.playerName,
           onAddPhoto: () async {
             await Navigator.of(context).push<String>(
               MaterialPageRoute(
                 builder: (_) => PhotoUploadScreen(
-                  uploadService: PhotoUploadService(Supabase.instance.client),
+                  uploadService: PhotoUploadService(client),
                   roomId: session.roomId,
-                  userId: session.playerId,
+                  userId: authUserId,
                   kind: PhotoKind.visionBoard,
                 ),
               ),
