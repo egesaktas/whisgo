@@ -98,7 +98,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
         foregroundColor: _gold,
         centerTitle: true,
         title: const Text(
-          'FotoÄŸraf YÃ¼kle',
+          'Fotoğraf Yükle',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
       ),
@@ -126,7 +126,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
                           Icon(Icons.celebration, color: _gold, size: 48),
                           SizedBox(height: 12),
                           Text(
-                            'Kamera veya galeriden bir kare seÃ§',
+                            'Kamera veya galeriden bir kare seç',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,
@@ -205,7 +205,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
                     )
                   : const Icon(Icons.upload_rounded),
               label: Text(
-                _isUploading ? 'YÃ¼kleniyor...' : 'YÃ¼kle',
+                _isUploading ? 'Yükleniyor...' : 'Yükle',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
@@ -215,5 +215,4 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
     );
   }
 }
-
 

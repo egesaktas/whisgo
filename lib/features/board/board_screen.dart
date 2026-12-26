@@ -1,7 +1,9 @@
 ﻿import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import '../../core/photo_upload_service.dart';
 import '../../core/session.dart';
+import '../photo_upload_screen.dart';
 import '../vision_board_screen.dart';
 
 class BoardScreen extends StatelessWidget {
@@ -32,8 +34,21 @@ class BoardScreen extends StatelessWidget {
           roomId: session.roomId,
           playerId: session.playerId,
           playerName: session.playerName,
+          onAddPhoto: () async {
+            await Navigator.of(context).push<String>(
+              MaterialPageRoute(
+                builder: (_) => PhotoUploadScreen(
+                  uploadService: PhotoUploadService(Supabase.instance.client),
+                  roomId: session.roomId,
+                  userId: session.playerId,
+                  kind: PhotoKind.visionBoard,
+                ),
+              ),
+            );
+          },
         );
       },
     );
   }
 }
+
