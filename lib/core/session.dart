@@ -50,7 +50,7 @@ class Session {
 
       final player = await supabase
           .from('players')
-          .select('id, name, room_id, rooms(code)')
+          .select('id, name, room_id, rooms!players_room_id_fkey(code)')
           .eq('user_id', user.id)
           .order('created_at', ascending: false)
           .limit(1)
