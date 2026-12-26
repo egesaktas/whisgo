@@ -42,7 +42,7 @@ class BoardScreen extends StatelessWidget {
           onAddPhoto: () async {
             final messenger = ScaffoldMessenger.of(context);
             try {
-              const gridSize = 4;
+              final gridSize = await CardRepository().fetchCardSize(session.roomId);
               final playerId = Session.playerId ?? authUserId;
               final cells = await CardRepository().loadOrCreateCard(
                 playerId,

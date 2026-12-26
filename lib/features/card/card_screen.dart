@@ -12,9 +12,6 @@ import 'cinko.dart';
 import 'cinko_celebration.dart';
 import 'task_detail_sheet.dart';
 
-// GEÇİCİ: Yeni kartın boyutu ileride odadan (card_size) gelecek. 3 ya da 4.
-const int gridSize = 4;
-
 class CardScreen extends StatefulWidget {
   const CardScreen({super.key});
 
@@ -49,8 +46,9 @@ class _CardScreenState extends State<CardScreen> {
 
   /// Kartı Supabase'den getirir. Başarılı olursa true döndürür.
   Future<bool> _fetchCells() async {
+    final roomId = Session.roomId;
     final playerId = Session.playerId;
-    if (playerId == null) {
+    if (roomId == null || playerId == null) {
       setState(() {
         _loading = false;
         _canRetry = false;
@@ -60,6 +58,7 @@ class _CardScreenState extends State<CardScreen> {
     }
 
     try {
+      final gridSize = await _repository.fetchCardSize(roomId);
       final cells = await _repository.loadOrCreateCard(playerId, gridSize);
       if (!mounted) return false;
       setState(() {
@@ -164,7 +163,11 @@ class _CardScreenState extends State<CardScreen> {
       childAspectRatio: 0.8,
       children: [
         for (final cell in _cells)
-          _CellTile(cell: cell, onTap: () => _openCell(cell)),
+          _CellTile(
+            cell: cell,
+            fontSize: _cardSize == 5 ? 10 : 12,
+            onTap: () => _openCell(cell),
+          ),
       ],
     );
   }
@@ -172,9 +175,14 @@ class _CardScreenState extends State<CardScreen> {
 
 /// Tek bir karenin görünümü. Açık kare koyu gri, kapanan kare kırmızı ve tikli.
 class _CellTile extends StatelessWidget {
-  const _CellTile({required this.cell, required this.onTap});
+  const _CellTile({
+    required this.cell,
+    required this.fontSize,
+    required this.onTap,
+  });
 
   final CardCell cell;
+  final double fontSize;
   final VoidCallback onTap;
 
   @override
@@ -209,8 +217,8 @@ class _CellTile extends StatelessWidget {
                 child: Text(
                   cell.title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: fontSize,
                     color: WhisgoColors.text,
                   ),
                 ),
