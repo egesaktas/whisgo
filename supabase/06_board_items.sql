@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS public.board_items (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Tablo önceden oluşturulmuşsa eksik sütunu ekle
+ALTER TABLE public.board_items
+  ADD COLUMN IF NOT EXISTS cinko_key text;
+
 -- GRANT izinleri
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.board_items TO anon, authenticated;
 

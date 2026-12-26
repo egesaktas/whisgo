@@ -77,6 +77,8 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
       Navigator.of(context).pop(storagePath);
     } on PhotoUploadException catch (e) {
       _showMessage(e.message);
+    } catch (e) {
+      _showMessage('Yükleme başarısız: $e');
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
