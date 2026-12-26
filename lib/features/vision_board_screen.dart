@@ -18,10 +18,10 @@ class VisionBoardScreen extends StatelessWidget {
   final String playerName;
   final VoidCallback? onAddPhoto;
 
-  static const Color _crimson = Color(0xFF9B1B30);
-  static const Color _gold = Color(0xFFF3B738);
-  static const Color _darkPine = Color(0xFF0C2B1A);
-  static const Color _cardBg = Color(0xFF163E28);
+  
+  
+  
+  
 
   @override
   Widget build(BuildContext context) {
@@ -32,9 +32,9 @@ class VisionBoardScreen extends StatelessWidget {
         .order('created_at', ascending: false);
 
     return Scaffold(
-      backgroundColor: _darkPine,
+      backgroundColor: WhisgoColors.background,
       appBar: AppBar(
-        backgroundColor: _crimson,
+        backgroundColor: WhisgoColors.primary,
         foregroundColor: WhisgoColors.accent,
         centerTitle: true,
         title: Row(
@@ -58,7 +58,7 @@ class VisionBoardScreen extends StatelessWidget {
       floatingActionButton: onAddPhoto == null
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: _crimson,
+              backgroundColor: WhisgoColors.primary,
               foregroundColor: WhisgoColors.accent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
@@ -109,7 +109,7 @@ class VisionBoardScreen extends StatelessWidget {
                   border: Border.all(color: WhisgoColors.accent, width: 1.5),
                   boxShadow: [
                     BoxShadow(
-                      color: _crimson.withValues(alpha: 0.3),
+                      color: WhisgoColors.primary.withValues(alpha: 0.3),
                       blurRadius: 12,
                       spreadRadius: 2,
                     ),
