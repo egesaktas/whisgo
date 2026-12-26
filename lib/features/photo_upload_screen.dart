@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/photo_upload_service.dart';
+import '../core/theme.dart';
 
 class PhotoUploadScreen extends StatefulWidget {
   const PhotoUploadScreen({
@@ -31,9 +32,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
   Uint8List? _previewBytes;
   bool _isUploading = false;
 
-  static const Color _crimson = Color(0xFF9B1B30);
-  static const Color _gold = Color(0xFFF3B738);
-  static const Color _darkPine = Color(0xFF0C2B1A);
+  static const Color _pineGreen = Color(0xFF2E6F52);
 
   @override
   void dispose() {
@@ -55,8 +54,16 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
         _previewBytes = bytes;
       });
     } on PhotoUploadException catch (e) {
-      _showMessage(e.message);
+      _showMessage(e.message, isError: true);
     }
+  }
+
+  void _clearSelection() {
+    if (_isUploading) return;
+    setState(() {
+      _selectedFile = null;
+      _previewBytes = null;
+    });
   }
 
   Future<void> _upload() async {
@@ -76,140 +83,275 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on PhotoUploadException catch (e) {
-      _showMessage(e.message);
+      _showMessage(e.message, isError: true);
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? WhisgoColors.primary : _pineGreen,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _darkPine,
+      backgroundColor: WhisgoColors.background,
       appBar: AppBar(
-        backgroundColor: _crimson,
-        foregroundColor: _gold,
+        backgroundColor: WhisgoColors.surface,
+        foregroundColor: WhisgoColors.text,
+        elevation: 0,
         centerTitle: true,
-        title: const Text(
-          'Fotoğraf Yükle',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF163E28),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _gold, width: 1.5),
-                ),
-                padding: const EdgeInsets.all(16),
-                child: _previewBytes != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.memory(_previewBytes!, fit: BoxFit.cover),
-                      )
-                    : const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.celebration, color: _gold, size: 48),
-                          SizedBox(height: 12),
-                          Text(
-                            'Kamera veya galeriden bir kare seç',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _gold,
-                      side: const BorderSide(color: _gold),
-                    ),
-                    onPressed: _isUploading ? null : () => _selectPhoto(fromCamera: true),
-                    icon: const Icon(Icons.photo_camera),
-                    label: const Text('Kamera'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _gold,
-                      side: const BorderSide(color: _gold),
-                    ),
-                    onPressed: _isUploading ? null : () => _selectPhoto(fromCamera: false),
-                    icon: const Icon(Icons.photo_library),
-                    label: const Text('Galeri'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _captionController,
-              enabled: !_isUploading,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                labelText: 'Not (opsiyonel)',
-                labelStyle: const TextStyle(color: _gold),
-                filled: true,
-                fillColor: const Color(0xFF133823),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: _gold.withValues(alpha: 0.5)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: _gold, width: 1.5),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: _crimson,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: _gold, width: 1.5),
-                ),
-              ),
-              onPressed: (_selectedFile == null || _isUploading) ? null : _upload,
-              icon: _isUploading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: _gold),
-                    )
-                  : const Icon(Icons.upload_rounded),
-              label: Text(
-                _isUploading ? 'Yükleniyor...' : 'Yükle',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
+            Icon(Icons.auto_awesome, size: 18, color: WhisgoColors.accent),
+            SizedBox(width: 8),
+            Text(
+              'Fotoğraf Yükle',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
             ),
           ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            height: 1,
+            color: WhisgoColors.primary.withValues(alpha: 0.45),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          height: 300,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                WhisgoColors.primary.withValues(alpha: 0.35),
+                                WhisgoColors.surface,
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: WhisgoColors.accent,
+                              width: 1.4,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: WhisgoColors.accent.withValues(alpha: 0.14),
+                                blurRadius: 16,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(14),
+                          child: _previewBytes != null
+                              ? Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Image.memory(
+                                        _previewBytes!,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: Material(
+                                        color: WhisgoColors.background
+                                            .withValues(alpha: 0.85),
+                                        shape: const CircleBorder(),
+                                        child: IconButton(
+                                          onPressed: _clearSelection,
+                                          icon: const Icon(
+                                            Icons.close,
+                                            color: WhisgoColors.accent,
+                                            size: 20,
+                                          ),
+                                          tooltip: 'Seçimi kaldır',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.celebration,
+                                      color: WhisgoColors.accent,
+                                      size: 48,
+                                    ),
+                                    SizedBox(height: 12),
+                                    Text(
+                                      'Kamera veya galeriden bir kare seç',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: WhisgoColors.text,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    SizedBox(height: 6),
+                                    Text(
+                                      'Yılbaşı panon veya görevin için anı ekle',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: WhisgoColors.muted,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: WhisgoColors.accent,
+                                  backgroundColor: WhisgoColors.surface,
+                                  padding: const EdgeInsets.symmetric(vertical: 13),
+                                  side: const BorderSide(
+                                    color: WhisgoColors.accent,
+                                    width: 1.2,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: _isUploading
+                                    ? null
+                                    : () => _selectPhoto(fromCamera: true),
+                                icon: const Icon(Icons.photo_camera),
+                                label: const Text(
+                                  'Kamera',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: WhisgoColors.accent,
+                                  backgroundColor: WhisgoColors.surface,
+                                  padding: const EdgeInsets.symmetric(vertical: 13),
+                                  side: const BorderSide(
+                                    color: WhisgoColors.accent,
+                                    width: 1.2,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: _isUploading
+                                    ? null
+                                    : () => _selectPhoto(fromCamera: false),
+                                icon: const Icon(Icons.photo_library),
+                                label: const Text(
+                                  'Galeri',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _captionController,
+                          enabled: !_isUploading,
+                          style: const TextStyle(color: WhisgoColors.text),
+                          decoration: InputDecoration(
+                            labelText: 'Not (opsiyonel)',
+                            labelStyle: const TextStyle(color: WhisgoColors.accent),
+                            filled: true,
+                            fillColor: WhisgoColors.surface,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: WhisgoColors.primary.withValues(alpha: 0.65),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: WhisgoColors.accent,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: WhisgoColors.primary,
+                        foregroundColor: WhisgoColors.text,
+                        disabledBackgroundColor:
+                            WhisgoColors.surface.withValues(alpha: 0.7),
+                        disabledForegroundColor: WhisgoColors.muted,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: const BorderSide(
+                            color: WhisgoColors.accent,
+                            width: 1.4,
+                          ),
+                        ),
+                      ),
+                      onPressed:
+                          (_selectedFile == null || _isUploading) ? null : _upload,
+                      icon: _isUploading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: WhisgoColors.accent,
+                              ),
+                            )
+                          : const Icon(Icons.upload_rounded),
+                      label: Text(
+                        _isUploading ? 'Yükleniyor...' : 'Yükle',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
