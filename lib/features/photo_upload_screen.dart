@@ -1,5 +1,5 @@
-import 'dart:typed_data';
-import 'package:flutter/material.dart';
+﻿import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/photo_upload_service.dart';
 
@@ -64,7 +64,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
     if (file == null || _isUploading) return;
     setState(() => _isUploading = true);
     try {
-      await widget.uploadService.uploadPhoto(
+      final storagePath = await widget.uploadService.uploadPhoto(
         roomId: widget.roomId,
         userId: widget.userId,
         file: file,
@@ -74,9 +74,11 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
         caption: _captionController.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(storagePath);
     } on PhotoUploadException catch (e) {
       _showMessage(e.message);
+    } catch (e) {
+      _showMessage('Yükleme başarısız: $e');
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
@@ -215,3 +217,4 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
     );
   }
 }
+

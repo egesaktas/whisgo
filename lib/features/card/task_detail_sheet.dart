@@ -1,16 +1,31 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import '../../core/photo_upload_service.dart';
+import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/whisgo_components.dart';
+import '../photo_upload_screen.dart';
 import 'card_cell.dart';
 
-// GEÇİCİ: Gerçek fotoğraf yükleme kodu #7'den gelecek.
-// Şimdilik 1 saniye bekleyip sahte bir dosya yolu döndürür.
-// Oyuncu fotoğraf seçmekten vazgeçerse null dönmeli.
-Future<String?> uploadTaskPhoto() async {
-  await Future.delayed(const Duration(seconds: 1));
-  return 'demo-user/tasks/demo-photo.jpg';
+/// Gerçek fotoğraf yükleme ekranını açar ve dönen dosya yolunu verir.
+/// Oyuncu fotoğraf seçmekten vazgeçerse null döner.
+Future<String?> uploadTaskPhoto(BuildContext context, {required String cellKey}) async {
+  final session = Session.current.value;
+  final authUserId = Supabase.instance.client.auth.currentUser?.id;
+  if (session == null || authUserId == null) return null;
+
+  return Navigator.of(context).push<String>(
+    MaterialPageRoute(
+      builder: (_) => PhotoUploadScreen(
+        uploadService: PhotoUploadService(Supabase.instance.client),
+        roomId: session.roomId,
+        userId: authUserId,
+        kind: PhotoKind.task,
+        cellKey: cellKey,
+      ),
+    ),
+  );
 }
 
 /// Görev detayını açar. Karede bir şey değiştiyse true döndürür.
@@ -83,7 +98,7 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   }
 
   Future<void> _upload() => _run(() async {
-    final photoPath = await uploadTaskPhoto();
+    final photoPath = await uploadTaskPhoto(context, cellKey: widget.cell.id);
     if (photoPath == null) return false;
     await widget.onComplete(photoPath);
     return true;
@@ -174,3 +189,4 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
     );
   }
 }
+

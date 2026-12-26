@@ -53,7 +53,7 @@ class PhotoUploadService {
     }
   }
 
-  Future<void> uploadPhoto({
+  Future<String> uploadPhoto({
     required String roomId,
     required String userId,
     required XFile file,
@@ -97,12 +97,7 @@ class PhotoUploadService {
             ),
           );
 
-      if (kind == PhotoKind.task) {
-        await _client.from('card_cells').update({
-          'photo_path': storagePath,
-          if (trimmedCaption.isNotEmpty) 'photo_caption': trimmedCaption,
-        }).eq('room_id', roomId).eq('player_id', userId).eq('cell_key', cellKey ?? '');
-      } else {
+      if (kind == PhotoKind.visionBoard) {
         await _client.from(tableName).insert({
           'room_id': roomId,
           'player_id': userId,
@@ -111,6 +106,8 @@ class PhotoUploadService {
           'caption': trimmedCaption.isEmpty ? null : trimmedCaption,
         });
       }
+
+      return storagePath;
     } on PhotoUploadException {
       rethrow;
     } on StorageException catch (e) {
