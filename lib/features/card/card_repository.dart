@@ -51,17 +51,23 @@ class CardRepository {
     return _fetchCard(playerId);
   }
 
+  /// Belirli bir oyuncunun kartını sadece görüntülemek (read-only) için getirir.
+  Future<List<CardCell>> fetchPlayerCard(String playerId) => _fetchCard(playerId);
+
   Future<List<CardCell>> _fetchCard(String playerId) async {
     final rows = await _supabase
         .from('card_cells')
-        .select('id, position, photo_path, completed_at, swapped_at, tasks(title)')
+        .select(
+          'id, position, photo_path, completed_at, swapped_at, '
+          'verification_status, verified_by, verified_at, tasks(title)',
+        )
         .eq('player_id', playerId)
         .order('position', ascending: true);
 
     return [for (final row in rows) CardCell.fromMap(row)];
   }
 
-  /// Fotoğrafı yüklenen kareyi kapatır.
+  /// Fotoğrafı yüklenen kareyi onay bekliyor ('pending') olarak işaretler.
   Future<void> completeCell(String cellId, String photoPath) async {
     // select().single(): Kare bulunamazsa sessizce geçmek yerine hata verir.
     await _supabase
@@ -69,7 +75,39 @@ class CardRepository {
         .update({
           'photo_path': photoPath,
           'completed_at': DateTime.now().toUtc().toIso8601String(),
+          'verification_status': 'pending',
+          'verified_by': null,
+          'verified_at': null,
         })
+        .eq('id', cellId)
+        .select('id')
+        .single();
+  }
+
+  /// Diğer oyuncunun yüklediği fotoğrafı onaylar veya reddeder.
+  Future<void> verifyCell({
+    required String cellId,
+    required String verifierPlayerId,
+    required bool approved,
+  }) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    final updates = approved
+        ? {
+            'verification_status': 'approved',
+            'verified_by': verifierPlayerId,
+            'verified_at': now,
+          }
+        : {
+            'verification_status': 'rejected',
+            'verified_by': verifierPlayerId,
+            'verified_at': now,
+            'photo_path': null,
+            'completed_at': null,
+          };
+
+    await _supabase
+        .from('card_cells')
+        .update(updates)
         .eq('id', cellId)
         .select('id')
         .single();

@@ -1,4 +1,4 @@
 class SupabaseConfig {
-  static const String url = 'YOUR_SUPABASE_URL';
-  static const String anonKey = 'YOUR_SUPABASE_ANON_KEY';
+  static const String url = 'https://lpdexovfpapnyqypmijo.supabase.co';
+  static const String anonKey = 'sb_publishable_Mz9kkGTWHKclSzkxy_Vj8A_IvIxZ5vG';
 }

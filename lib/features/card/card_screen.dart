@@ -1,4 +1,4 @@
-﻿import '../board/board_screen.dart';
+import '../board/board_screen.dart';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +15,18 @@ import 'task_photo.dart';
 import 'win_celebration.dart';
 
 class CardScreen extends StatefulWidget {
-  const CardScreen({super.key});
+  const CardScreen({
+    super.key,
+    this.viewPlayerId,
+    this.viewPlayerName,
+  });
+
+  /// Doluysa başka bir oyuncunun kartı salt okunur / onay modunda açılır.
+  final String? viewPlayerId;
+  final String? viewPlayerName;
+
+  bool get isReadOnly =>
+      viewPlayerId != null && viewPlayerId != Session.playerId;
 
   @override
   State<CardScreen> createState() => _CardScreenState();
@@ -37,7 +48,8 @@ class _CardScreenState extends State<CardScreen> {
 
   Set<String> get _cinkos => findCinkos({
     for (final cell in _cells)
-      if (cell.isCompleted) cell.position,
+      if (cell.isApproved || (cell.isCompleted && cell.verificationStatus == 'none'))
+        cell.position,
   }, _cardSize);
 
   @override
@@ -49,19 +61,25 @@ class _CardScreenState extends State<CardScreen> {
   /// Kartı Supabase'den getirir. Başarılı olursa true döndürür.
   Future<bool> _fetchCells() async {
     final roomId = Session.roomId;
-    final playerId = Session.playerId;
-    if (roomId == null || playerId == null) {
+    final targetPlayerId = widget.viewPlayerId ?? Session.playerId;
+    if (roomId == null || targetPlayerId == null) {
       setState(() {
         _loading = false;
         _canRetry = false;
-        _message = 'Kartını görmek için önce Oda sekmesinden bir odaya gir.';
+        _message = 'Kartı görmek için önce Oda sekmesinden bir odaya gir.';
       });
       return false;
     }
 
     try {
-      final gridSize = await _repository.fetchCardSize(roomId);
-      final cells = await _repository.loadOrCreateCard(playerId, gridSize);
+      final List<CardCell> cells;
+      if (widget.isReadOnly) {
+        cells = await _repository.fetchPlayerCard(targetPlayerId);
+      } else {
+        final gridSize = await _repository.fetchCardSize(roomId);
+        cells = await _repository.loadOrCreateCard(targetPlayerId, gridSize);
+      }
+
       if (!mounted) return false;
       setState(() {
         _cells = cells;
@@ -95,8 +113,19 @@ class _CardScreenState extends State<CardScreen> {
   }
 
   Future<void> _openCell(CardCell cell) async {
-    // Kapanmış karede fotoğraf büyük açılır.
     final photoPath = cell.photoPath;
+
+    // Başkasının kartı görüntüleniyorsa:
+    if (widget.isReadOnly) {
+      if (cell.isPending && photoPath != null) {
+        await _showVerificationDialog(cell, photoPath);
+      } else if (cell.isCompleted && photoPath != null) {
+        await showTaskPhoto(context, photoPath: photoPath, title: cell.title);
+      }
+      return;
+    }
+
+    // Kendi kartında kapanmış veya onay bekleyen karede fotoğraf büyük açılır.
     if (cell.isCompleted && photoPath != null) {
       await showTaskPhoto(context, photoPath: photoPath, title: cell.title);
       return;
@@ -123,8 +152,73 @@ class _CardScreenState extends State<CardScreen> {
     }
   }
 
+  Future<void> _showVerificationDialog(CardCell cell, String photoPath) async {
+    final verifierId = Session.playerId;
+    if (verifierId == null) return;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: WhisgoColors.surface,
+        title: Text(
+          cell.title,
+          style: const TextStyle(color: WhisgoColors.text, fontSize: 16),
+        ),
+        content: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 280,
+            width: 280,
+            child: TaskPhoto(
+              photoPath: photoPath,
+              cacheWidth: 600,
+              fallback: const Center(
+                child: Text(
+                  'Fotoğraf yüklenemedi',
+                  style: TextStyle(color: WhisgoColors.muted),
+                ),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(
+              'Reddet',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: WhisgoColors.accent,
+              foregroundColor: WhisgoColors.background,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Onayla'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    try {
+      await _repository.verifyCell(
+        cellId: cell.id,
+        verifierPlayerId: verifierId,
+        approved: result,
+      );
+      await _fetchCells();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('İşlem başarısız: $e')),
+      );
+    }
+  }
+
   /// Kartın tamamı bittiyse ve ilk bitiren bu oyuncuysa true döner.
-  /// Kazananı veritabanı belirler, burada sadece okunur.
   Future<bool> _isWinner() async {
     final roomId = Session.roomId;
     if (roomId == null || !_cells.every((c) => c.isCompleted)) return false;
@@ -137,7 +231,6 @@ class _CardScreenState extends State<CardScreen> {
   }
 
   Future<void> _celebrateWin() async {
-    // Son kareyle gelen çinkolar için ayrıca pencere açılmaz.
     _celebratedCinkos.addAll(_cinkos);
 
     final goToBoard = await showWinCelebration(
@@ -166,8 +259,11 @@ class _CardScreenState extends State<CardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final title = widget.isReadOnly
+        ? '${widget.viewPlayerName ?? 'Oyuncu'} - Kartı'
+        : 'Tombala Kartı';
     return Scaffold(
-      appBar: AppBar(title: const Text('Tombala Kartı')),
+      appBar: AppBar(title: Text(title)),
       body: _buildBody(),
     );
   }
@@ -193,14 +289,20 @@ class _CardScreenState extends State<CardScreen> {
       );
     }
 
+    final approvedCount = _cells
+        .where((c) => c.isApproved || (c.isCompleted && c.verificationStatus == 'none'))
+        .length;
+
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(12, 12, 12, 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: Text(
-            'Yılbaşı Tombala Kartı',
+            widget.isReadOnly
+                ? '${widget.viewPlayerName ?? 'Oyuncu'} Kartı'
+                : 'Yılbaşı Tombala Kartı',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
@@ -214,18 +316,17 @@ class _CardScreenState extends State<CardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
-                    value: _cells.isEmpty
-                        ? 0
-                        : _cells.where((c) => c.isCompleted).length / _cells.length,
+                    value: _cells.isEmpty ? 0 : approvedCount / _cells.length,
                     minHeight: 8,
                     backgroundColor: WhisgoColors.surface,
-                    valueColor: const AlwaysStoppedAnimation<Color>(WhisgoColors.accent),
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(WhisgoColors.accent),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
-                '${_cells.where((c) => c.isCompleted).length}/${_cells.length}',
+                '$approvedCount/${_cells.length}',
                 style: const TextStyle(
                   color: WhisgoColors.accent,
                   fontWeight: FontWeight.w700,
@@ -257,8 +358,6 @@ class _CardScreenState extends State<CardScreen> {
   }
 }
 
-/// Tek bir karenin görünümü. Açık karede görev yazar, kapanan karede
-/// yüklenen fotoğraf ve üstünde altın tik görünür.
 class _CellTile extends StatelessWidget {
   const _CellTile({
     super.key,
@@ -274,6 +373,7 @@ class _CellTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = cell.isCompleted;
+    final pending = cell.isPending;
     final photoPath = cell.photoPath;
 
     return Material(
@@ -282,7 +382,7 @@ class _CellTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: WhisgoColors.accent,
+          color: pending ? Colors.orangeAccent : WhisgoColors.accent,
           width: done ? 2 : 1.2,
         ),
       ),
@@ -298,23 +398,21 @@ class _CellTile extends StatelessWidget {
           else
             _title(),
           if (done)
-            const Positioned(
+            Positioned(
               top: 4,
               right: 4,
               child: DecoratedBox(
-                // Açık renkli fotoğrafta da tik belli olsun.
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: WhisgoColors.background,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.check_circle,
+                  pending ? Icons.hourglass_top : Icons.check_circle,
                   size: 22,
-                  color: WhisgoColors.accent,
+                  color: pending ? Colors.orangeAccent : WhisgoColors.accent,
                 ),
               ),
             ),
-          // Dokunma en üstte dursun, fotoğraf engellemesin.
           Material(
             type: MaterialType.transparency,
             child: InkWell(onTap: onTap),
@@ -331,7 +429,6 @@ class _CellTile extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            // Her kelime ayrı satırda, böylece uzun kelimeler bölünmez.
             cell.title.replaceAll(' ', '\n'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: fontSize, color: WhisgoColors.text),
