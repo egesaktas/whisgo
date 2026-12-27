@@ -22,7 +22,7 @@ class _RoomScreenState extends State<RoomScreen> {
   static const String _codeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   static const Color _pineGreen = Color(0xFF2E6F52);
 
-  String? _createdCode;
+  String? _createdCode = Session.roomCode;
   bool _isLoading = false;
   int _selectedGridSize = 4;
 
@@ -89,7 +89,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
       final room = await _supabase
           .from('rooms')
-          .insert({'code': code})
+          .insert({'code': code, 'card_size': _selectedGridSize})
           .select('id, code')
           .single();
 

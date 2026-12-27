@@ -7,6 +7,16 @@ import 'card_tasks.dart';
 class CardRepository {
   SupabaseClient get _supabase => Supabase.instance.client;
 
+  /// Odanın kart boyutunu getirir: 3, 4 ya da 5. Odayı kuran seçer.
+  Future<int> fetchCardSize(String roomId) async {
+    final room = await _supabase
+        .from('rooms')
+        .select('card_size')
+        .eq('id', roomId)
+        .single();
+    return room['card_size'] as int;
+  }
+
   /// Oyuncunun kartını getirir. Kartı yoksa bir kere oluşturup kaydeder.
   Future<List<CardCell>> loadOrCreateCard(String playerId, int gridSize) async {
     final existing = await _fetchCard(playerId);
