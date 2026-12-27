@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../core/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
@@ -35,18 +37,23 @@ class _ScoreScreenState extends State<ScoreScreen> {
   bool _isLoading = true;
   String? _errorMessage;
 
-  // Aynı kare için birden fazla bildirim çıkmaması için tutulur.
-  final Set<String> _notifiedPendingCellIds = {};
+  // Canlı bağlantı koparsa puanlar yine de güncel kalsın.
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _loadScores();
     _subscribeRealtime();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _loadScores(),
+    );
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     if (_channel != null) {
       _supabase.removeChannel(_channel!);
     }
@@ -124,72 +131,19 @@ class _ScoreScreenState extends State<ScoreScreen> {
         _errorMessage = null;
       });
     } on PostgrestException catch (e) {
-      if (!mounted) return;
+      if (!mounted || _scores.isNotEmpty) return;
       setState(() {
         _isLoading = false;
         _errorMessage = 'Puanlar yüklenemedi: ${e.message}';
       });
     } catch (_) {
-      if (!mounted) return;
+      // Ekranda liste varsa anlık hata yüzünden silinmesin.
+      if (!mounted || _scores.isNotEmpty) return;
       setState(() {
         _isLoading = false;
         _errorMessage = 'İnternet bağlantını kontrol edip tekrar dene.';
       });
     }
-  }
-
-  void _handleCardCellChange(PostgresChangePayload payload) {
-    debugPrint('REALTIME EVENT: ${payload.newRecord}');
-    debugPrint('ME: ${Session.playerId}, SCORES: ${_scores.map((e) => e.playerId).toList()}');
-
-    _loadScores();
-
-    final record = payload.newRecord;
-    if (record.isEmpty) return;
-
-    final status = record['verification_status'] as String?;
-    final cellId = record['id'] as String?;
-    final uploaderId = record['player_id'] as String?;
-
-    if (status != 'pending' || cellId == null || uploaderId == null) return;
-    if (uploaderId == Session.playerId) return; // Kendi fotoğrafımıza bildirim çıkmasın
-    if (_notifiedPendingCellIds.contains(cellId)) return;
-
-    // Bu oyuncu odamızda mı kontrol et
-    final entry = _scores.where((s) => s.playerId == uploaderId).firstOrNull;
-    if (entry == null) return;
-
-    _notifiedPendingCellIds.add(cellId);
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: WhisgoColors.surface,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 6),
-          content: Text(
-            '${entry.playerName} yeni bir fotoğraf yükledi!',
-            style: const TextStyle(color: WhisgoColors.text),
-          ),
-          action: SnackBarAction(
-            label: 'İncele',
-            textColor: WhisgoColors.accent,
-            onPressed: () {
-              if (!mounted) return;
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => CardScreen(
-                    viewPlayerId: entry.playerId,
-                    viewPlayerName: entry.playerName,
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      );
   }
 
   void _subscribeRealtime() {
@@ -202,7 +156,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'card_cells',
-          callback: _handleCardCellChange,
+          callback: (_) => _loadScores(),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
