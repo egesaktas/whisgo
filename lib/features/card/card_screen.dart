@@ -2,6 +2,7 @@ import '../board/board_screen.dart';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -34,28 +35,79 @@ class CardScreen extends StatefulWidget {
 
 class _CardScreenState extends State<CardScreen> {
   final CardRepository _repository = CardRepository();
+  SupabaseClient get _supabase => Supabase.instance.client;
 
+  RealtimeChannel? _channel;
   List<CardCell> _cells = [];
   bool _loading = true;
   String? _message; // Kart gösterilemiyorsa nedeni
   bool _canRetry = false;
+  bool _celebrating = false; // Aynı anda iki kutlama açılmasın
 
-  // Kutlaması yapılmış çinkolar. Aynı çinko ikinci kez kutlanmaz.
-  final Set<String> _celebratedCinkos = {};
+  // Kutlaması yapılmış çinkolar, oyuncu id'sine göre. Aynı çinko ikinci kez
+  // kutlanmaz. Sekme değişince ekran silindiği için burada saklanır, böylece
+  // oyuncu başka sekmedeyken gelen onay da karta dönünce kutlanır.
+  static final Map<String, Set<String>> _celebratedByPlayer = {};
+
+  Set<String> get _celebratedCinkos =>
+      _celebratedByPlayer.putIfAbsent(Session.playerId ?? '', () => {});
 
   // Kayıtlı kartın boyutu, kare sayısından bulunur (16 kare = 4x4).
   int get _cardSize => sqrt(_cells.length).round();
 
   Set<String> get _cinkos => findCinkos({
     for (final cell in _cells)
-      if (cell.isApproved || (cell.isCompleted && cell.verificationStatus == 'none'))
-        cell.position,
+      if (cell.isCounted) cell.position,
   }, _cardSize);
 
   @override
   void initState() {
     super.initState();
     _loadCard();
+    _subscribeRealtime();
+  }
+
+  @override
+  void dispose() {
+    final channel = _channel;
+    if (channel != null) _supabase.removeChannel(channel);
+    super.dispose();
+  }
+
+  /// Bu karttaki değişiklikleri canlı dinler. Fotoğraf onaylanınca ya da
+  /// reddedilince kart kendiliğinden yenilenir.
+  void _subscribeRealtime() {
+    final playerId = widget.viewPlayerId ?? Session.playerId;
+    if (playerId == null) return;
+
+    _channel = _supabase
+        .channel('card-$playerId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'card_cells',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'player_id',
+            value: playerId,
+          ),
+          callback: _onCardChanged,
+        )
+        .subscribe();
+  }
+
+  Future<void> _onCardChanged(PostgresChangePayload payload) async {
+    if (!mounted || _loading) return;
+    if (!await _fetchCells() || !mounted || widget.isReadOnly) return;
+
+    if (payload.newRecord['verification_status'] == 'rejected') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bir fotoğrafın reddedildi, yenisini yükleyebilirsin.'),
+        ),
+      );
+    }
+    await _celebrate();
   }
 
   /// Kartı Supabase'den getirir. Başarılı olursa true döndürür.
@@ -100,8 +152,15 @@ class _CardScreenState extends State<CardScreen> {
   }
 
   Future<void> _loadCard() async {
-    // Daha önce yapılmış çinkolar ekran açılınca tekrar kutlanmaz.
-    if (await _fetchCells()) _celebratedCinkos.addAll(_cinkos);
+    // Uygulama yeni açıldıysa eski çinkolar tekrar kutlanmaz.
+    final firstLoad = !_celebratedByPlayer.containsKey(Session.playerId ?? '');
+    if (!await _fetchCells() || widget.isReadOnly) return;
+
+    if (firstLoad) {
+      _celebratedCinkos.addAll(_cinkos);
+    } else {
+      await _celebrate();
+    }
   }
 
   void _retry() {
@@ -125,37 +184,25 @@ class _CardScreenState extends State<CardScreen> {
       return;
     }
 
-    // Kendi kartında kapanmış veya onay bekleyen karede fotoğraf büyük açılır.
     if (cell.isCompleted && photoPath != null) {
+      // Kendi kartında kapanmış veya onay bekleyen karede fotoğraf büyük açılır.
       await showTaskPhoto(context, photoPath: photoPath, title: cell.title);
-      return;
-    }
-
-    final changed = await showTaskDetail(
-      context,
-      cell: cell,
-      canSwap: !_cells.any((c) => c.isSwapped),
-      onComplete: (photoPath) => _repository.completeCell(cell.id, photoPath),
-      onSwap: () => _repository.swapTask(cell.id),
-    );
-    if (changed != true || !mounted) return;
-
-    // Kartın son hâlini Supabase'den al, sonra çinko var mı bak.
-    if (!await _fetchCells()) return;
-    final isWinner = await _isWinner();
-    if (!mounted) return;
-
-    if (isWinner) {
-      await _celebrateWin();
     } else {
-      await _celebrateNewCinkos();
+      final changed = await showTaskDetail(
+        context,
+        cell: cell,
+        canSwap: !_cells.any((c) => c.isSwapped),
+        onComplete: (photoPath) => _repository.completeCell(cell.id, photoPath),
+        onSwap: () => _repository.swapTask(cell.id),
+      );
+      if (changed == true && mounted) await _fetchCells();
     }
+
+    // Pencere açıkken onay geldiyse kutlaması şimdi yapılır.
+    if (mounted) await _celebrate();
   }
 
   Future<void> _showVerificationDialog(CardCell cell, String photoPath) async {
-    final verifierId = Session.playerId;
-    if (verifierId == null) return;
-
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -204,24 +251,52 @@ class _CardScreenState extends State<CardScreen> {
     if (result == null || !mounted) return;
 
     try {
-      await _repository.verifyCell(
-        cellId: cell.id,
-        verifierPlayerId: verifierId,
-        approved: result,
-      );
+      await _repository.verifyCell(cellId: cell.id, approved: result);
       await _fetchCells();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('İşlem başarısız: $e')),
-      );
+    } on PostgrestException catch (e) {
+      _showError(e.message);
+    } catch (_) {
+      _showError('Bir sorun çıktı. İnternetini kontrol edip tekrar dene.');
     }
   }
 
-  /// Kartın tamamı bittiyse ve ilk bitiren bu oyuncuysa true döner.
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  /// Yeni çinko ya da kazanma varsa kutlar. Kareler onaylandıkça çağrılır.
+  Future<void> _celebrate() async {
+    if (!mounted || widget.isReadOnly || _celebrating) return;
+    if (_cinkos.difference(_celebratedCinkos).isEmpty) return;
+
+    _celebrating = true;
+    try {
+      final isWinner = await _isWinner();
+      if (!mounted) return;
+      // Üstte fotoğraf yükleme gibi bir ekran açıksa bekler, kapanınca kutlar.
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+
+      if (isWinner) {
+        await _celebrateWin();
+      } else {
+        await _celebrateNewCinkos();
+      }
+    } finally {
+      _celebrating = false;
+    }
+
+    // Kutlama açıkken yeni onay geldiyse onu da kutla.
+    await _celebrate();
+  }
+
+  /// Kartın tamamı onaylandıysa ve ilk bitiren bu oyuncuysa true döner.
+  /// Kazananı veritabanı belirler, burada sadece okunur.
   Future<bool> _isWinner() async {
     final roomId = Session.roomId;
-    if (roomId == null || !_cells.every((c) => c.isCompleted)) return false;
+    if (roomId == null || !_cells.every((c) => c.isCounted)) return false;
     try {
       return await _repository.fetchWinnerId(roomId) == Session.playerId;
     } catch (e) {
@@ -231,6 +306,7 @@ class _CardScreenState extends State<CardScreen> {
   }
 
   Future<void> _celebrateWin() async {
+    // Son kareyle gelen çinkolar için ayrıca pencere açılmaz.
     _celebratedCinkos.addAll(_cinkos);
 
     final goToBoard = await showWinCelebration(
@@ -289,9 +365,12 @@ class _CardScreenState extends State<CardScreen> {
       );
     }
 
-    final approvedCount = _cells
-        .where((c) => c.isApproved || (c.isCompleted && c.verificationStatus == 'none'))
-        .length;
+    // Rakip henüz kart ekranını açmadıysa kartı da oluşmamıştır.
+    if (_cells.isEmpty) {
+      return const Center(child: Text('Bu oyuncunun kartı henüz hazır değil.'));
+    }
+
+    final approvedCount = _cells.where((c) => c.isCounted).length;
 
     return Column(
       children: [
@@ -316,7 +395,7 @@ class _CardScreenState extends State<CardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
-                    value: _cells.isEmpty ? 0 : approvedCount / _cells.length,
+                    value: approvedCount / _cells.length,
                     minHeight: 8,
                     backgroundColor: WhisgoColors.surface,
                     valueColor:
@@ -358,6 +437,8 @@ class _CardScreenState extends State<CardScreen> {
   }
 }
 
+/// Tek bir karenin görünümü. Açık karede görev yazar, kapanan karede yüklenen
+/// fotoğraf görünür. Onay bekleyen karede kum saati, onaylananda altın tik olur.
 class _CellTile extends StatelessWidget {
   const _CellTile({
     super.key,
@@ -402,6 +483,7 @@ class _CellTile extends StatelessWidget {
               top: 4,
               right: 4,
               child: DecoratedBox(
+                // Açık renkli fotoğrafta da tik belli olsun.
                 decoration: const BoxDecoration(
                   color: WhisgoColors.background,
                   shape: BoxShape.circle,
@@ -413,6 +495,7 @@ class _CellTile extends StatelessWidget {
                 ),
               ),
             ),
+          // Dokunma en üstte dursun, fotoğraf engellemesin.
           Material(
             type: MaterialType.transparency,
             child: InkWell(onTap: onTap),
@@ -429,6 +512,7 @@ class _CellTile extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
+            // Her kelime ayrı satırda, böylece uzun kelimeler bölünmez.
             cell.title.replaceAll(' ', '\n'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: fontSize, color: WhisgoColors.text),

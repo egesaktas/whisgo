@@ -85,32 +85,15 @@ class CardRepository {
   }
 
   /// Diğer oyuncunun yüklediği fotoğrafı onaylar veya reddeder.
+  /// Kuralları veritabanındaki verify_cell fonksiyonu kontrol eder.
   Future<void> verifyCell({
     required String cellId,
-    required String verifierPlayerId,
     required bool approved,
   }) async {
-    final now = DateTime.now().toUtc().toIso8601String();
-    final updates = approved
-        ? {
-            'verification_status': 'approved',
-            'verified_by': verifierPlayerId,
-            'verified_at': now,
-          }
-        : {
-            'verification_status': 'rejected',
-            'verified_by': verifierPlayerId,
-            'verified_at': now,
-            'photo_path': null,
-            'completed_at': null,
-          };
-
-    await _supabase
-        .from('card_cells')
-        .update(updates)
-        .eq('id', cellId)
-        .select('id')
-        .single();
+    await _supabase.rpc(
+      'verify_cell',
+      params: {'p_cell_id': cellId, 'p_approved': approved},
+    );
   }
 
   /// Karenin görevini rastgele başka bir görevle değiştirir (oyunda 1 hak).

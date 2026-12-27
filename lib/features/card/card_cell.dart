@@ -46,4 +46,8 @@ class CardCell {
   bool get isPending => verificationStatus == 'pending';
   bool get isApproved => verificationStatus == 'approved';
   bool get isRejected => verificationStatus == 'rejected';
+
+  /// Çinkoya ve puana sayılan kare: onaylanmış ya da onay özelliğinden önce kapanmış.
+  bool get isCounted =>
+      isCompleted && (isApproved || verificationStatus == 'none');
 }
