@@ -457,7 +457,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                               backgroundColor: _bgDark,
                                               valueColor:
                                                   AlwaysStoppedAnimation<Color>(
-                                                isWinner ? _gold : _pineGreen,
+                                                isWinner ? _gold : _gold,
                                               ),
                                             ),
                                           ),
