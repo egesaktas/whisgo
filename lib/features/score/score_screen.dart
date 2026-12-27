@@ -30,7 +30,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
   static const Color _burgundy = Color(0xFF7A1C2E);
   static const Color _burgundyBorder = Color(0xFF9E2A40);
   static const Color _gold = Color(0xFFE5B85B);
-  static const Color _pineGreen = Color(0xFF2E6F52);
+  
   static const Color _textPrimary = Color(0xFFF6EFEA);
   static const Color _textMuted = Color(0xFFCBB8BE);
 
