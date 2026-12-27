@@ -193,20 +193,65 @@ class _CardScreenState extends State<CardScreen> {
       );
     }
 
-    return GridView.count(
-      crossAxisCount: _cardSize,
-      padding: const EdgeInsets.all(12),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 0.8,
+    return Column(
       children: [
-        for (final cell in _cells)
-          _CellTile(
-            key: ValueKey(cell.id),
-            cell: cell,
-            fontSize: _cardSize == 5 ? 10 : 12,
-            onTap: () => _openCell(cell),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: Text(
+            'Yılbaşı Tombala Kartı',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: _cells.isEmpty
+                        ? 0
+                        : _cells.where((c) => c.isCompleted).length / _cells.length,
+                    minHeight: 8,
+                    backgroundColor: WhisgoColors.surface,
+                    valueColor: const AlwaysStoppedAnimation<Color>(WhisgoColors.accent),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${_cells.where((c) => c.isCompleted).length}/${_cells.length}',
+                style: const TextStyle(
+                  color: WhisgoColors.accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: GridView.count(
+            crossAxisCount: _cardSize,
+            padding: const EdgeInsets.all(12),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 0.8,
+            children: [
+              for (final cell in _cells)
+                _CellTile(
+                  key: ValueKey(cell.id),
+                  cell: cell,
+                  fontSize: _cardSize == 5 ? 10 : 12,
+                  onTap: () => _openCell(cell),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -237,9 +282,8 @@ class _CellTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: done
-              ? WhisgoColors.accent
-              : WhisgoColors.muted.withValues(alpha: 0.25),
+          color: WhisgoColors.accent,
+          width: done ? 2 : 1.2,
         ),
       ),
       child: Stack(
@@ -284,10 +328,14 @@ class _CellTile extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(4),
-        child: Text(
-          cell.title,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: fontSize, color: WhisgoColors.text),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            // Her kelime ayrı satırda, böylece uzun kelimeler bölünmez.
+            cell.title.replaceAll(' ', '\n'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: fontSize, color: WhisgoColors.text),
+          ),
         ),
       ),
     );

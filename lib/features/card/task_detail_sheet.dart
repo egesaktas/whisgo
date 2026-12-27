@@ -146,15 +146,24 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.cell.title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: WhisgoColors.text,
-                ),
-              ),
+              Container(
+  width: double.infinity,
+  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  decoration: BoxDecoration(
+    color: WhisgoColors.surface,
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(color: WhisgoColors.accent, width: 1.5),
+  ),
+  child: Text(
+    widget.cell.title,
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      color: WhisgoColors.text,
+    ),
+  ),
+),
               const SizedBox(height: 24),
               if (widget.cell.isCompleted)
                 const Text('Bu görev tamamlandı 🎉', textAlign: TextAlign.center)
