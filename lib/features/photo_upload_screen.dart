@@ -286,6 +286,7 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
+                        if (widget.kind == PhotoKind.visionBoard)
                         TextField(
                           controller: _captionController,
                           enabled: !_isUploading,
