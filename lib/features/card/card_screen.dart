@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../board/board_screen.dart';
 import 'dart:math';
 
@@ -38,6 +39,7 @@ class _CardScreenState extends State<CardScreen> {
   SupabaseClient get _supabase => Supabase.instance.client;
 
   RealtimeChannel? _channel;
+  Timer? _refreshTimer; // Canlı bağlantı koparsa kart yine güncellensin
   List<CardCell> _cells = [];
   bool _loading = true;
   String? _message; // Kart gösterilemiyorsa nedeni
@@ -65,10 +67,15 @@ class _CardScreenState extends State<CardScreen> {
     super.initState();
     _loadCard();
     _subscribeRealtime();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _refresh(),
+    );
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     final channel = _channel;
     if (channel != null) _supabase.removeChannel(channel);
     super.dispose();
@@ -91,21 +98,30 @@ class _CardScreenState extends State<CardScreen> {
             column: 'player_id',
             value: playerId,
           ),
-          callback: _onCardChanged,
+          callback: (_) => _refresh(),
         )
         .subscribe();
   }
 
-  Future<void> _onCardChanged(PostgresChangePayload payload) async {
+  /// Kartı yeniler. Reddedilen fotoğrafı haber verir, onaylananı kutlar.
+  Future<void> _refresh() async {
     if (!mounted || _loading) return;
+    final waiting = {
+      for (final cell in _cells)
+        if (cell.isPending) cell.id,
+    };
     if (!await _fetchCells() || !mounted || widget.isReadOnly) return;
 
-    if (payload.newRecord['verification_status'] == 'rejected') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Bir fotoğrafın reddedildi, yenisini yükleyebilirsin.'),
-        ),
-      );
+    if (_cells.any((c) => c.isRejected && waiting.contains(c.id))) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Bir fotoğrafın reddedildi, yenisini yükleyebilirsin.',
+            ),
+          ),
+        );
     }
     await _celebrate();
   }
@@ -141,7 +157,8 @@ class _CardScreenState extends State<CardScreen> {
       return true;
     } catch (e) {
       debugPrint('Kart yüklenemedi: $e');
-      if (!mounted) return false;
+      // Ekranda kart varsa anlık hata yüzünden silinmesin.
+      if (!mounted || _cells.isNotEmpty) return false;
       setState(() {
         _loading = false;
         _canRetry = true;
