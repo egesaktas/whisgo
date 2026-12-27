@@ -11,6 +11,8 @@ import 'card_repository.dart';
 import 'cinko.dart';
 import 'cinko_celebration.dart';
 import 'task_detail_sheet.dart';
+import 'task_photo.dart';
+import 'win_celebration.dart';
 
 class CardScreen extends StatefulWidget {
   const CardScreen({super.key});
@@ -93,6 +95,13 @@ class _CardScreenState extends State<CardScreen> {
   }
 
   Future<void> _openCell(CardCell cell) async {
+    // Kapanmış karede fotoğraf büyük açılır.
+    final photoPath = cell.photoPath;
+    if (cell.isCompleted && photoPath != null) {
+      await showTaskPhoto(context, photoPath: photoPath, title: cell.title);
+      return;
+    }
+
     final changed = await showTaskDetail(
       context,
       cell: cell,
@@ -103,7 +112,39 @@ class _CardScreenState extends State<CardScreen> {
     if (changed != true || !mounted) return;
 
     // Kartın son hâlini Supabase'den al, sonra çinko var mı bak.
-    if (await _fetchCells() && mounted) await _celebrateNewCinkos();
+    if (!await _fetchCells()) return;
+    final isWinner = await _isWinner();
+    if (!mounted) return;
+
+    if (isWinner) {
+      await _celebrateWin();
+    } else {
+      await _celebrateNewCinkos();
+    }
+  }
+
+  /// Kartın tamamı bittiyse ve ilk bitiren bu oyuncuysa true döner.
+  /// Kazananı veritabanı belirler, burada sadece okunur.
+  Future<bool> _isWinner() async {
+    final roomId = Session.roomId;
+    if (roomId == null || !_cells.every((c) => c.isCompleted)) return false;
+    try {
+      return await _repository.fetchWinnerId(roomId) == Session.playerId;
+    } catch (e) {
+      debugPrint('Kazanan okunamadı: $e');
+      return false;
+    }
+  }
+
+  Future<void> _celebrateWin() async {
+    // Son kareyle gelen çinkolar için ayrıca pencere açılmaz.
+    _celebratedCinkos.addAll(_cinkos);
+
+    final goToBoard = await showWinCelebration(
+      context,
+      playerName: Session.playerName ?? 'Oyuncu',
+    );
+    if (goToBoard == true && mounted) await _openBoard();
   }
 
   Future<void> _celebrateNewCinkos() async {
@@ -116,15 +157,12 @@ class _CardScreenState extends State<CardScreen> {
       cinkos: newCinkos,
       gridSize: _cardSize,
     );
-    if (goToBoard != true || !mounted) return;
-
-    // GEÇİCİ: Vision board ekranı #7'den gelecek, şimdilik boş bir sayfa açılır.
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => const BoardScreen(),
-      ),
-    );
+    if (goToBoard == true && mounted) await _openBoard();
   }
+
+  Future<void> _openBoard() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (context) => const BoardScreen()),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +202,7 @@ class _CardScreenState extends State<CardScreen> {
       children: [
         for (final cell in _cells)
           _CellTile(
+            key: ValueKey(cell.id),
             cell: cell,
             fontSize: _cardSize == 5 ? 10 : 12,
             onTap: () => _openCell(cell),
@@ -173,9 +212,11 @@ class _CardScreenState extends State<CardScreen> {
   }
 }
 
-/// Tek bir karenin görünümü. Açık kare koyu gri, kapanan kare kırmızı ve tikli.
+/// Tek bir karenin görünümü. Açık karede görev yazar, kapanan karede
+/// yüklenen fotoğraf ve üstünde altın tik görünür.
 class _CellTile extends StatelessWidget {
   const _CellTile({
+    super.key,
     required this.cell,
     required this.fontSize,
     required this.onTap,
@@ -188,6 +229,7 @@ class _CellTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = cell.isCompleted;
+    final photoPath = cell.photoPath;
 
     return Material(
       color: done ? WhisgoColors.primary : WhisgoColors.surface,
@@ -200,34 +242,54 @@ class _CellTile extends StatelessWidget {
               : WhisgoColors.muted.withValues(alpha: 0.25),
         ),
       ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (done)
-                const Icon(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (done && photoPath != null)
+            TaskPhoto(
+              photoPath: photoPath,
+              cacheWidth: 400,
+              fallback: _title(),
+            )
+          else
+            _title(),
+          if (done)
+            const Positioned(
+              top: 4,
+              right: 4,
+              child: DecoratedBox(
+                // Açık renkli fotoğrafta da tik belli olsun.
+                decoration: BoxDecoration(
+                  color: WhisgoColors.background,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
                   Icons.check_circle,
-                  size: 20,
+                  size: 22,
                   color: WhisgoColors.accent,
                 ),
-              Flexible(
-                child: Text(
-                  cell.title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    color: WhisgoColors.text,
-                  ),
-                ),
               ),
-            ],
+            ),
+          // Dokunma en üstte dursun, fotoğraf engellemesin.
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(onTap: onTap),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _title() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Text(
+          cell.title,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: fontSize, color: WhisgoColors.text),
         ),
       ),
     );
   }
 }
-

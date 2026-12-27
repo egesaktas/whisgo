@@ -17,6 +17,16 @@ class CardRepository {
     return room['card_size'] as int;
   }
 
+  /// Kartını ilk bitiren oyuncunun id'sini getirir. Kazanan yoksa null döner.
+  Future<String?> fetchWinnerId(String roomId) async {
+    final room = await _supabase
+        .from('rooms')
+        .select('winner_player_id')
+        .eq('id', roomId)
+        .single();
+    return room['winner_player_id'] as String?;
+  }
+
   /// Oyuncunun kartını getirir. Kartı yoksa bir kere oluşturup kaydeder.
   Future<List<CardCell>> loadOrCreateCard(String playerId, int gridSize) async {
     final existing = await _fetchCard(playerId);
