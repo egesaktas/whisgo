@@ -446,10 +446,10 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                             child: LinearProgressIndicator(
                                               value: progress,
                                               minHeight: 7,
-                                              backgroundColor: WhisgoColors.background,
+                                              backgroundColor: WhisgoColors.surface,
                                               valueColor:
                                                   AlwaysStoppedAnimation<Color>(
-                                                isWinner ? WhisgoColors.accent : WhisgoColors.surface,
+                                                isWinner ? WhisgoColors.accent : WhisgoColors.accent,
                                               ),
                                             ),
                                           ),
