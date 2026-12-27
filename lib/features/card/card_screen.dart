@@ -1,7 +1,8 @@
-﻿import '../board/board_screen.dart';
+import '../board/board_screen.dart';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -15,7 +16,18 @@ import 'task_photo.dart';
 import 'win_celebration.dart';
 
 class CardScreen extends StatefulWidget {
-  const CardScreen({super.key});
+  const CardScreen({
+    super.key,
+    this.viewPlayerId,
+    this.viewPlayerName,
+  });
+
+  /// Doluysa başka bir oyuncunun kartı salt okunur / onay modunda açılır.
+  final String? viewPlayerId;
+  final String? viewPlayerName;
+
+  bool get isReadOnly =>
+      viewPlayerId != null && viewPlayerId != Session.playerId;
 
   @override
   State<CardScreen> createState() => _CardScreenState();
@@ -23,45 +35,103 @@ class CardScreen extends StatefulWidget {
 
 class _CardScreenState extends State<CardScreen> {
   final CardRepository _repository = CardRepository();
+  SupabaseClient get _supabase => Supabase.instance.client;
 
+  RealtimeChannel? _channel;
   List<CardCell> _cells = [];
   bool _loading = true;
   String? _message; // Kart gösterilemiyorsa nedeni
   bool _canRetry = false;
+  bool _celebrating = false; // Aynı anda iki kutlama açılmasın
 
-  // Kutlaması yapılmış çinkolar. Aynı çinko ikinci kez kutlanmaz.
-  final Set<String> _celebratedCinkos = {};
+  // Kutlaması yapılmış çinkolar, oyuncu id'sine göre. Aynı çinko ikinci kez
+  // kutlanmaz. Sekme değişince ekran silindiği için burada saklanır, böylece
+  // oyuncu başka sekmedeyken gelen onay da karta dönünce kutlanır.
+  static final Map<String, Set<String>> _celebratedByPlayer = {};
+
+  Set<String> get _celebratedCinkos =>
+      _celebratedByPlayer.putIfAbsent(Session.playerId ?? '', () => {});
 
   // Kayıtlı kartın boyutu, kare sayısından bulunur (16 kare = 4x4).
   int get _cardSize => sqrt(_cells.length).round();
 
   Set<String> get _cinkos => findCinkos({
     for (final cell in _cells)
-      if (cell.isCompleted) cell.position,
+      if (cell.isCounted) cell.position,
   }, _cardSize);
 
   @override
   void initState() {
     super.initState();
     _loadCard();
+    _subscribeRealtime();
+  }
+
+  @override
+  void dispose() {
+    final channel = _channel;
+    if (channel != null) _supabase.removeChannel(channel);
+    super.dispose();
+  }
+
+  /// Bu karttaki değişiklikleri canlı dinler. Fotoğraf onaylanınca ya da
+  /// reddedilince kart kendiliğinden yenilenir.
+  void _subscribeRealtime() {
+    final playerId = widget.viewPlayerId ?? Session.playerId;
+    if (playerId == null) return;
+
+    _channel = _supabase
+        .channel('card-$playerId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'card_cells',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'player_id',
+            value: playerId,
+          ),
+          callback: _onCardChanged,
+        )
+        .subscribe();
+  }
+
+  Future<void> _onCardChanged(PostgresChangePayload payload) async {
+    if (!mounted || _loading) return;
+    if (!await _fetchCells() || !mounted || widget.isReadOnly) return;
+
+    if (payload.newRecord['verification_status'] == 'rejected') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bir fotoğrafın reddedildi, yenisini yükleyebilirsin.'),
+        ),
+      );
+    }
+    await _celebrate();
   }
 
   /// Kartı Supabase'den getirir. Başarılı olursa true döndürür.
   Future<bool> _fetchCells() async {
     final roomId = Session.roomId;
-    final playerId = Session.playerId;
-    if (roomId == null || playerId == null) {
+    final targetPlayerId = widget.viewPlayerId ?? Session.playerId;
+    if (roomId == null || targetPlayerId == null) {
       setState(() {
         _loading = false;
         _canRetry = false;
-        _message = 'Kartını görmek için önce Oda sekmesinden bir odaya gir.';
+        _message = 'Kartı görmek için önce Oda sekmesinden bir odaya gir.';
       });
       return false;
     }
 
     try {
-      final gridSize = await _repository.fetchCardSize(roomId);
-      final cells = await _repository.loadOrCreateCard(playerId, gridSize);
+      final List<CardCell> cells;
+      if (widget.isReadOnly) {
+        cells = await _repository.fetchPlayerCard(targetPlayerId);
+      } else {
+        final gridSize = await _repository.fetchCardSize(roomId);
+        cells = await _repository.loadOrCreateCard(targetPlayerId, gridSize);
+      }
+
       if (!mounted) return false;
       setState(() {
         _cells = cells;
@@ -82,8 +152,15 @@ class _CardScreenState extends State<CardScreen> {
   }
 
   Future<void> _loadCard() async {
-    // Daha önce yapılmış çinkolar ekran açılınca tekrar kutlanmaz.
-    if (await _fetchCells()) _celebratedCinkos.addAll(_cinkos);
+    // Uygulama yeni açıldıysa eski çinkolar tekrar kutlanmaz.
+    final firstLoad = !_celebratedByPlayer.containsKey(Session.playerId ?? '');
+    if (!await _fetchCells() || widget.isReadOnly) return;
+
+    if (firstLoad) {
+      _celebratedCinkos.addAll(_cinkos);
+    } else {
+      await _celebrate();
+    }
   }
 
   void _retry() {
@@ -95,39 +172,131 @@ class _CardScreenState extends State<CardScreen> {
   }
 
   Future<void> _openCell(CardCell cell) async {
-    // Kapanmış karede fotoğraf büyük açılır.
     final photoPath = cell.photoPath;
-    if (cell.isCompleted && photoPath != null) {
-      await showTaskPhoto(context, photoPath: photoPath, title: cell.title);
+
+    // Başkasının kartı görüntüleniyorsa:
+    if (widget.isReadOnly) {
+      if (cell.isPending && photoPath != null) {
+        await _showVerificationDialog(cell, photoPath);
+      } else if (cell.isCompleted && photoPath != null) {
+        await showTaskPhoto(context, photoPath: photoPath, title: cell.title);
+      }
       return;
     }
 
-    final changed = await showTaskDetail(
-      context,
-      cell: cell,
-      canSwap: !_cells.any((c) => c.isSwapped),
-      onComplete: (photoPath) => _repository.completeCell(cell.id, photoPath),
-      onSwap: () => _repository.swapTask(cell.id),
-    );
-    if (changed != true || !mounted) return;
-
-    // Kartın son hâlini Supabase'den al, sonra çinko var mı bak.
-    if (!await _fetchCells()) return;
-    final isWinner = await _isWinner();
-    if (!mounted) return;
-
-    if (isWinner) {
-      await _celebrateWin();
+    if (cell.isCompleted && photoPath != null) {
+      // Kendi kartında kapanmış veya onay bekleyen karede fotoğraf büyük açılır.
+      await showTaskPhoto(context, photoPath: photoPath, title: cell.title);
     } else {
-      await _celebrateNewCinkos();
+      final changed = await showTaskDetail(
+        context,
+        cell: cell,
+        canSwap: !_cells.any((c) => c.isSwapped),
+        onComplete: (photoPath) => _repository.completeCell(cell.id, photoPath),
+        onSwap: () => _repository.swapTask(cell.id),
+      );
+      if (changed == true && mounted) await _fetchCells();
+    }
+
+    // Pencere açıkken onay geldiyse kutlaması şimdi yapılır.
+    if (mounted) await _celebrate();
+  }
+
+  Future<void> _showVerificationDialog(CardCell cell, String photoPath) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: WhisgoColors.surface,
+        title: Text(
+          cell.title,
+          style: const TextStyle(color: WhisgoColors.text, fontSize: 16),
+        ),
+        content: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 280,
+            width: 280,
+            child: TaskPhoto(
+              photoPath: photoPath,
+              cacheWidth: 600,
+              fallback: const Center(
+                child: Text(
+                  'Fotoğraf yüklenemedi',
+                  style: TextStyle(color: WhisgoColors.muted),
+                ),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(
+              'Reddet',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: WhisgoColors.accent,
+              foregroundColor: WhisgoColors.background,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Onayla'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    try {
+      await _repository.verifyCell(cellId: cell.id, approved: result);
+      await _fetchCells();
+    } on PostgrestException catch (e) {
+      _showError(e.message);
+    } catch (_) {
+      _showError('Bir sorun çıktı. İnternetini kontrol edip tekrar dene.');
     }
   }
 
-  /// Kartın tamamı bittiyse ve ilk bitiren bu oyuncuysa true döner.
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  /// Yeni çinko ya da kazanma varsa kutlar. Kareler onaylandıkça çağrılır.
+  Future<void> _celebrate() async {
+    if (!mounted || widget.isReadOnly || _celebrating) return;
+    if (_cinkos.difference(_celebratedCinkos).isEmpty) return;
+
+    _celebrating = true;
+    try {
+      final isWinner = await _isWinner();
+      if (!mounted) return;
+      // Üstte fotoğraf yükleme gibi bir ekran açıksa bekler, kapanınca kutlar.
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+
+      if (isWinner) {
+        await _celebrateWin();
+      } else {
+        await _celebrateNewCinkos();
+      }
+    } finally {
+      _celebrating = false;
+    }
+
+    // Kutlama açıkken yeni onay geldiyse onu da kutla.
+    await _celebrate();
+  }
+
+  /// Kartın tamamı onaylandıysa ve ilk bitiren bu oyuncuysa true döner.
   /// Kazananı veritabanı belirler, burada sadece okunur.
   Future<bool> _isWinner() async {
     final roomId = Session.roomId;
-    if (roomId == null || !_cells.every((c) => c.isCompleted)) return false;
+    if (roomId == null || !_cells.every((c) => c.isCounted)) return false;
     try {
       return await _repository.fetchWinnerId(roomId) == Session.playerId;
     } catch (e) {
@@ -166,8 +335,11 @@ class _CardScreenState extends State<CardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final title = widget.isReadOnly
+        ? '${widget.viewPlayerName ?? 'Oyuncu'} - Kartı'
+        : 'Tombala Kartı';
     return Scaffold(
-      appBar: AppBar(title: const Text('Tombala Kartı')),
+      appBar: AppBar(title: Text(title)),
       body: _buildBody(),
     );
   }
@@ -193,14 +365,23 @@ class _CardScreenState extends State<CardScreen> {
       );
     }
 
+    // Rakip henüz kart ekranını açmadıysa kartı da oluşmamıştır.
+    if (_cells.isEmpty) {
+      return const Center(child: Text('Bu oyuncunun kartı henüz hazır değil.'));
+    }
+
+    final approvedCount = _cells.where((c) => c.isCounted).length;
+
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(12, 12, 12, 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: Text(
-            'Yılbaşı Tombala Kartı',
+            widget.isReadOnly
+                ? '${widget.viewPlayerName ?? 'Oyuncu'} Kartı'
+                : 'Yılbaşı Tombala Kartı',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
@@ -214,18 +395,17 @@ class _CardScreenState extends State<CardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
-                    value: _cells.isEmpty
-                        ? 0
-                        : _cells.where((c) => c.isCompleted).length / _cells.length,
+                    value: approvedCount / _cells.length,
                     minHeight: 8,
                     backgroundColor: WhisgoColors.surface,
-                    valueColor: const AlwaysStoppedAnimation<Color>(WhisgoColors.accent),
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(WhisgoColors.accent),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
-                '${_cells.where((c) => c.isCompleted).length}/${_cells.length}',
+                '$approvedCount/${_cells.length}',
                 style: const TextStyle(
                   color: WhisgoColors.accent,
                   fontWeight: FontWeight.w700,
@@ -257,8 +437,8 @@ class _CardScreenState extends State<CardScreen> {
   }
 }
 
-/// Tek bir karenin görünümü. Açık karede görev yazar, kapanan karede
-/// yüklenen fotoğraf ve üstünde altın tik görünür.
+/// Tek bir karenin görünümü. Açık karede görev yazar, kapanan karede yüklenen
+/// fotoğraf görünür. Onay bekleyen karede kum saati, onaylananda altın tik olur.
 class _CellTile extends StatelessWidget {
   const _CellTile({
     super.key,
@@ -274,6 +454,7 @@ class _CellTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = cell.isCompleted;
+    final pending = cell.isPending;
     final photoPath = cell.photoPath;
 
     return Material(
@@ -282,7 +463,7 @@ class _CellTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: WhisgoColors.accent,
+          color: pending ? Colors.orangeAccent : WhisgoColors.accent,
           width: done ? 2 : 1.2,
         ),
       ),
@@ -298,19 +479,19 @@ class _CellTile extends StatelessWidget {
           else
             _title(),
           if (done)
-            const Positioned(
+            Positioned(
               top: 4,
               right: 4,
               child: DecoratedBox(
                 // Açık renkli fotoğrafta da tik belli olsun.
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: WhisgoColors.background,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.check_circle,
+                  pending ? Icons.hourglass_top : Icons.check_circle,
                   size: 22,
-                  color: WhisgoColors.accent,
+                  color: pending ? Colors.orangeAccent : WhisgoColors.accent,
                 ),
               ),
             ),

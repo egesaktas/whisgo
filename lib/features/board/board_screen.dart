@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import '../../core/photo_upload_service.dart';
@@ -49,9 +49,10 @@ class BoardScreen extends StatelessWidget {
                 gridSize,
               );
 
+              // Sadece onaylanan kareler çinkoya sayılır.
               final completed = <int>{};
               for (var i = 0; i < cells.length; i++) {
-                if (cells[i].isCompleted) completed.add(i);
+                if (cells[i].isCounted) completed.add(i);
               }
 
               final earnedCinkos = findCinkos(completed, gridSize);
@@ -112,4 +113,3 @@ class BoardScreen extends StatelessWidget {
     );
   }
 }
-

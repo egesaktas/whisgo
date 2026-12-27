@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import '../../core/session.dart';
+import '../card/card_screen.dart';
 
 class ScoreEntry {
   final String playerId;
@@ -34,6 +35,9 @@ class _ScoreScreenState extends State<ScoreScreen> {
   bool _isLoading = true;
   String? _errorMessage;
 
+  // Aynı kare için birden fazla bildirim çıkmaması için tutulur.
+  final Set<String> _notifiedPendingCellIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -61,14 +65,12 @@ class _ScoreScreenState extends State<ScoreScreen> {
     }
 
     try {
-      // 1) Oda bilgisini (kazananı) çek
       final room = await _supabase
           .from('rooms')
           .select('winner_player_id')
           .eq('id', roomId)
           .single();
 
-      // 2) Odadaki oyuncuları çek
       final players = await _supabase
           .from('players')
           .select('id, name')
@@ -80,14 +82,13 @@ class _ScoreScreenState extends State<ScoreScreen> {
 
       final playerIds = playerList.map((p) => p['id'] as String).toList();
 
-      // 3) Bu oyuncuların card_cells kayıtlarını çek
       final Map<String, int> totalMap = {};
       final Map<String, int> completedMap = {};
 
       if (playerIds.isNotEmpty) {
         final cells = await _supabase
             .from('card_cells')
-            .select('player_id, completed_at')
+            .select('player_id, completed_at, verification_status')
             .inFilter('player_id', playerIds);
 
         for (final raw in (cells as List)) {
@@ -95,7 +96,10 @@ class _ScoreScreenState extends State<ScoreScreen> {
 
           final pid = cell['player_id'] as String;
           totalMap[pid] = (totalMap[pid] ?? 0) + 1;
-          if (cell['completed_at'] != null) {
+          final status = (cell['verification_status'] as String?) ?? 'none';
+          final isCounted = cell['completed_at'] != null &&
+              (status == 'approved' || status == 'none');
+          if (isCounted) {
             completedMap[pid] = (completedMap[pid] ?? 0) + 1;
           }
         }
@@ -134,7 +138,60 @@ class _ScoreScreenState extends State<ScoreScreen> {
     }
   }
 
-  /// card_cells, players ve rooms tablolarındaki değişiklikleri canlı dinler
+  void _handleCardCellChange(PostgresChangePayload payload) {
+    debugPrint('REALTIME EVENT: ${payload.newRecord}');
+    debugPrint('ME: ${Session.playerId}, SCORES: ${_scores.map((e) => e.playerId).toList()}');
+
+    _loadScores();
+
+    final record = payload.newRecord;
+    if (record.isEmpty) return;
+
+    final status = record['verification_status'] as String?;
+    final cellId = record['id'] as String?;
+    final uploaderId = record['player_id'] as String?;
+
+    if (status != 'pending' || cellId == null || uploaderId == null) return;
+    if (uploaderId == Session.playerId) return; // Kendi fotoğrafımıza bildirim çıkmasın
+    if (_notifiedPendingCellIds.contains(cellId)) return;
+
+    // Bu oyuncu odamızda mı kontrol et
+    final entry = _scores.where((s) => s.playerId == uploaderId).firstOrNull;
+    if (entry == null) return;
+
+    _notifiedPendingCellIds.add(cellId);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: WhisgoColors.surface,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 6),
+          content: Text(
+            '${entry.playerName} yeni bir fotoğraf yükledi!',
+            style: const TextStyle(color: WhisgoColors.text),
+          ),
+          action: SnackBarAction(
+            label: 'İncele',
+            textColor: WhisgoColors.accent,
+            onPressed: () {
+              if (!mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CardScreen(
+                    viewPlayerId: entry.playerId,
+                    viewPlayerName: entry.playerName,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+  }
+
   void _subscribeRealtime() {
     final roomId = Session.roomId;
     if (roomId == null) return;
@@ -145,7 +202,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'card_cells',
-          callback: (_) => _loadScores(),
+          callback: _handleCardCellChange,
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
@@ -197,7 +254,10 @@ class _ScoreScreenState extends State<ScoreScreen> {
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: WhisgoColors.primary.withValues(alpha: 0.5)),
+          child: Container(
+            height: 1,
+            color: WhisgoColors.primary.withValues(alpha: 0.5),
+          ),
         ),
       ),
       body: SafeArea(
@@ -254,10 +314,12 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: WhisgoColors.primary.withValues(alpha: 0.35),
+                                  color: WhisgoColors.primary
+                                      .withValues(alpha: 0.35),
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: WhisgoColors.accent.withValues(alpha: 0.55),
+                                    color: WhisgoColors.accent
+                                        .withValues(alpha: 0.55),
                                   ),
                                 ),
                                 child: Text(
@@ -287,17 +349,22 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                 end: Alignment.bottomRight,
                               ),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: WhisgoColors.accent, width: 1.4),
+                              border: Border.all(
+                                color: WhisgoColors.accent,
+                                width: 1.4,
+                              ),
                             ),
                             child: Row(
                               children: [
                                 Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: WhisgoColors.accent.withValues(alpha: 0.16),
+                                    color: WhisgoColors.accent
+                                        .withValues(alpha: 0.16),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: WhisgoColors.accent.withValues(alpha: 0.6),
+                                      color: WhisgoColors.accent
+                                          .withValues(alpha: 0.6),
                                     ),
                                   ),
                                   child: const Icon(
@@ -346,7 +413,7 @@ class _ScoreScreenState extends State<ScoreScreen> {
                         ],
                         const SizedBox(height: 18),
                         const Text(
-                          'Oyuncular',
+                          'Oyuncular (Kartını görmek için tıkla)',
                           style: TextStyle(
                             color: WhisgoColors.text,
                             fontSize: 16,
@@ -376,84 +443,112 @@ class _ScoreScreenState extends State<ScoreScreen> {
                                         : entry.completedCount /
                                             entry.totalCount;
 
-                                    return Container(
-                                      padding: const EdgeInsets.all(14),
-                                      decoration: BoxDecoration(
-                                        color: WhisgoColors.surface,
+                                    return Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
                                         borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: isWinner
-                                              ? WhisgoColors.accent
-                                              : WhisgoColors.primary.withValues(
-                                                  alpha: 0.45,
-                                                ),
-                                          width: isWinner ? 1.4 : 1,
-                                        ),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
+                                        onTap: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => CardScreen(
+                                                viewPlayerId: entry.playerId,
+                                                viewPlayerName:
+                                                    entry.playerName,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(
+                                            color: WhisgoColors.surface,
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                            border: Border.all(
+                                              color: isWinner
+                                                  ? WhisgoColors.accent
+                                                  : WhisgoColors.primary
+                                                      .withValues(alpha: 0.45),
+                                              width: isWinner ? 1.4 : 1,
+                                            ),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
                                                 children: [
+                                                  Row(
+                                                    children: [
+                                                      Text(
+                                                        '#${index + 1}',
+                                                        style: TextStyle(
+                                                          color: isWinner
+                                                              ? WhisgoColors
+                                                                  .accent
+                                                              : WhisgoColors
+                                                                  .muted,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Text(
+                                                        entry.playerName,
+                                                        style: const TextStyle(
+                                                          color:
+                                                              WhisgoColors.text,
+                                                          fontSize: 16,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                      if (isWinner) ...[
+                                                        const SizedBox(
+                                                            width: 6),
+                                                        const Icon(
+                                                          Icons.emoji_events,
+                                                          size: 18,
+                                                          color: WhisgoColors
+                                                              .accent,
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
                                                   Text(
-                                                    '#${index + 1}',
+                                                    '${entry.completedCount} / ${entry.totalCount}',
                                                     style: TextStyle(
                                                       color: isWinner
                                                           ? WhisgoColors.accent
-                                                          : WhisgoColors.muted,
-                                                      fontWeight: FontWeight.w700,
+                                                          : WhisgoColors.text,
+                                                      fontWeight:
+                                                          FontWeight.bold,
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 8),
-                                                  Text(
-                                                    entry.playerName,
-                                                    style: const TextStyle(
-                                                      color: WhisgoColors.text,
-                                                      fontSize: 16,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                  if (isWinner) ...[
-                                                    const SizedBox(width: 6),
-                                                    const Icon(
-                                                      Icons.emoji_events,
-                                                      size: 18,
-                                                      color: WhisgoColors.accent,
-                                                    ),
-                                                  ],
                                                 ],
                                               ),
-                                              Text(
-                                                '${entry.completedCount} / ${entry.totalCount}',
-                                                style: TextStyle(
-                                                  color: isWinner
-                                                      ? WhisgoColors.accent
-                                                      : WhisgoColors.text,
-                                                  fontWeight: FontWeight.bold,
+                                              const SizedBox(height: 10),
+                                              ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                                child: LinearProgressIndicator(
+                                                  value: progress,
+                                                  minHeight: 7,
+                                                  backgroundColor:
+                                                      WhisgoColors.surface,
+                                                  valueColor:
+                                                      const AlwaysStoppedAnimation<
+                                                          Color>(
+                                                    WhisgoColors.accent,
+                                                  ),
                                                 ),
                                               ),
                                             ],
                                           ),
-                                          const SizedBox(height: 10),
-                                          ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                            child: LinearProgressIndicator(
-                                              value: progress,
-                                              minHeight: 7,
-                                              backgroundColor: WhisgoColors.surface,
-                                              valueColor:
-                                                  AlwaysStoppedAnimation<Color>(
-                                                isWinner ? WhisgoColors.accent : WhisgoColors.accent,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     );
                                   },
